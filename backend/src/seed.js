@@ -68,7 +68,37 @@ const seedDatabase = async () => {
       avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
     });
 
-    console.log(' Created Demo Users: Admin, Organizer, Student');
+    const student2 = await User.create({
+      name: 'Marcus Chen',
+      email: 'marcus@eventra.edu',
+      password: 'password123',
+      role: 'student',
+      department: 'Computer Science',
+      year: '2nd Year',
+      phone: '+1 555-0189',
+    });
+
+    const student3 = await User.create({
+      name: 'Priya Nair',
+      email: 'priya@eventra.edu',
+      password: 'password123',
+      role: 'student',
+      department: 'Information Technology',
+      year: '3rd Year',
+      phone: '+1 555-0190',
+    });
+
+    const student4 = await User.create({
+      name: 'Liam OConnor',
+      email: 'liam@eventra.edu',
+      password: 'password123',
+      role: 'student',
+      department: 'Electronics & Comm.',
+      year: 'Final Year',
+      phone: '+1 555-0191',
+    });
+
+    console.log(' Created Demo Users: Admin, Organizer, Students');
 
     // 1. Published Event
     const publishedEvent = await Event.create({
@@ -85,6 +115,7 @@ const seedDatabase = async () => {
       registrationDeadline: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
       maxCapacity: 350,
       currentRegistrations: 184,
+      confirmedCount: 184,
       eventType: 'Team',
       minTeamSize: 2,
       maxTeamSize: 4,
@@ -437,6 +468,80 @@ const seedDatabase = async () => {
     });
 
     console.log(' Seeded Teams, Bookmarks, Invitations, and Join Requests successfully');
+
+    // Full-capacity event for Waitlist demo (capacity 2, 2 confirmed, 2 waitlisted)
+    const waitlistEvent = await Event.create({
+      title: 'Hands-on LLM Fine-Tuning Lab',
+      shortDescription: 'Intensive small-cohort workshop on LoRA, quantization, and deploying open-weights models locally.',
+      detailedDescription: 'A limited-seat hands-on lab covering parameter-efficient fine-tuning, evaluation benchmarks, and local inference optimization.',
+      category: 'Workshop',
+      posterUrl: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=900&auto=format&fit=crop&q=80',
+      venue: 'AI Systems Lab 302',
+      eventDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      startTime: '02:00 PM',
+      endTime: '05:30 PM',
+      registrationStartDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      registrationDeadline: new Date(Date.now() + 8 * 24 * 60 * 60 * 1000),
+      maxCapacity: 2,
+      currentRegistrations: 2,
+      confirmedCount: 2,
+      waitlistEnabled: true,
+      waitlistCapacity: 10,
+      eventType: 'Individual',
+      minTeamSize: 1,
+      maxTeamSize: 1,
+      eligibilityCriteria: 'Open to all enrolled students.',
+      departmentRestrictions: ['All Departments'],
+      academicYearRestrictions: ['All Years'],
+      isPaid: false,
+      registrationFee: 0,
+      rules: '1. Bring a laptop.\n2. Arrive 10 minutes early.',
+      contactInfo: {
+        name: 'Devin Vance',
+        email: 'ailab@eventra.edu',
+        phone: '+1 555-0144',
+      },
+      status: 'published',
+      organizer: organizer._id,
+      submissionDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+      approvedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      publishedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
+    });
+
+    await Registration.create([
+      {
+        event: waitlistEvent._id,
+        registrationType: 'individual',
+        participant: student2._id,
+        status: 'confirmed',
+        registeredAt: new Date(Date.now() - 5 * 60 * 60 * 1000),
+      },
+      {
+        event: waitlistEvent._id,
+        registrationType: 'individual',
+        participant: student3._id,
+        status: 'confirmed',
+        registeredAt: new Date(Date.now() - 4 * 60 * 60 * 1000),
+      },
+      {
+        event: waitlistEvent._id,
+        registrationType: 'individual',
+        participant: student._id,
+        status: 'waitlisted',
+        registeredAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
+        createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
+      },
+      {
+        event: waitlistEvent._id,
+        registrationType: 'individual',
+        participant: student4._id,
+        status: 'waitlisted',
+        registeredAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+        createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+      },
+    ]);
+
+    console.log(' Seeded full-capacity event with waitlisted students');
     console.log(' Database seed complete!');
     process.exit(0);
   } catch (error) {
