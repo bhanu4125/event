@@ -85,6 +85,20 @@ const eventSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    confirmedCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    waitlistEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    waitlistCapacity: {
+      type: Number,
+      default: null,
+      min: [1, 'Waitlist capacity must be at least 1'],
+    },
     eventType: {
       type: String,
       enum: ['Individual', 'Team'],
