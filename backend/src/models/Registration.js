@@ -70,6 +70,7 @@ registrationSchema.index(
   { event: 1, team: 1 },
   { unique: true, partialFilterExpression: { team: { $exists: true } } }
 );
+registrationSchema.index({ event: 1, status: 1, createdAt: 1 });
 
 const Registration = mongoose.model('Registration', registrationSchema);
 export default Registration;
