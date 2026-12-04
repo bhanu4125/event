@@ -1007,9 +1007,45 @@ export const getEventById = async (req, res) => {
       });
     }
 
+    const waitlistCount = await Registration.countDocuments({
+      event: event._id,
+      status: 'waitlisted',
+    });
+
+    let waitlistPosition = null;
+    let userRegistrationStatus = null;
+
+    if (currentUser) {
+      const userReg = await Registration.findOne({
+        event: event._id,
+        $or: [
+          { participant: currentUser._id },
+          { 'teamMembers.user': currentUser._id },
+        ],
+        status: { $in: ['confirmed', 'waitlisted'] },
+      });
+
+      if (userReg) {
+        userRegistrationStatus = userReg.status;
+        if (userReg.status === 'waitlisted') {
+          const aheadCount = await Registration.countDocuments({
+            event: event._id,
+            status: 'waitlisted',
+            createdAt: { $lt: userReg.createdAt },
+          });
+          waitlistPosition = aheadCount + 1;
+        }
+      }
+    }
+
     res.json({
       success: true,
-      data: event,
+      data: {
+        ...event.toObject(),
+        waitlistCount,
+        waitlistPosition,
+        userRegistrationStatus,
+      },
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -1252,12 +1288,16 @@ export const unregisterFromEvent = async (req, res) => {
 // 16. Get Live Registration Status & Count
 export const getEventRegistrationStatus = async (req, res) => {
   try {
-    const event = await Event.findById(req.params.id).select('currentRegistrations maxCapacity status eventType');
+    const event = await Event.findById(req.params.id).select(
+      'currentRegistrations confirmedCount maxCapacity waitlistEnabled waitlistCapacity status eventType'
+    );
     if (!event) {
       return res.status(404).json({ success: false, message: 'Event not found' });
     }
 
     let isRegistered = false;
+    let isWaitlisted = false;
+    let waitlistPosition = null;
     let userRegistration = null;
 
     // Check optional token if provided
@@ -1274,16 +1314,30 @@ export const getEventRegistrationStatus = async (req, res) => {
       userRegistration = await Registration.findOne({
         event: event._id,
         $or: [
-          { participant: userId, status: { $in: ['confirmed', 'pending'] } },
-          { 'teamMembers.user': userId, status: { $in: ['confirmed', 'pending'] } },
+          { participant: userId, status: { $in: ['confirmed', 'waitlisted'] } },
+          { 'teamMembers.user': userId, status: { $in: ['confirmed', 'waitlisted'] } },
         ],
       });
       if (userRegistration) {
-        isRegistered = true;
+        isRegistered = userRegistration.status === 'confirmed';
+        isWaitlisted = userRegistration.status === 'waitlisted';
+        if (isWaitlisted) {
+          const aheadCount = await Registration.countDocuments({
+            event: event._id,
+            status: 'waitlisted',
+            createdAt: { $lt: userRegistration.createdAt },
+          });
+          waitlistPosition = aheadCount + 1;
+        }
       }
     }
 
-    const currentRegistrations = event.currentRegistrations || 0;
+    const waitlistCount = await Registration.countDocuments({
+      event: event._id,
+      status: 'waitlisted',
+    });
+
+    const currentRegistrations = event.confirmedCount ?? event.currentRegistrations ?? 0;
     const maxCapacity = event.maxCapacity || 0;
     const seatsRemaining = Math.max(0, maxCapacity - currentRegistrations);
 
@@ -1291,9 +1345,15 @@ export const getEventRegistrationStatus = async (req, res) => {
       success: true,
       data: {
         currentRegistrations,
+        confirmedCount: currentRegistrations,
         maxCapacity,
         seatsRemaining,
+        waitlistEnabled: event.waitlistEnabled,
+        waitlistCapacity: event.waitlistCapacity,
+        waitlistCount,
+        waitlistPosition,
         isRegistered,
+        isWaitlisted,
         registration: userRegistration,
       },
     });
