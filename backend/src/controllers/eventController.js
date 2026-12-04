@@ -3,6 +3,7 @@ import EventAuditLog from '../models/EventAuditLog.js';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
 import Registration from '../models/Registration.js';
+import { promoteNextInLine } from '../services/waitlistService.js';
 import jwt from 'jsonwebtoken';
 
 // Helper: create audit log
@@ -1189,7 +1190,7 @@ export const registerForEvent = async (req, res) => {
   }
 };
 
-// 15. Cancel Registration (Leave Event)
+// 15. Cancel Registration (Leave Event or Waitlist)
 export const unregisterFromEvent = async (req, res) => {
   try {
     const event = await Event.findById(req.params.id);
@@ -1200,34 +1201,47 @@ export const unregisterFromEvent = async (req, res) => {
     const registration = await Registration.findOne({
       event: event._id,
       participant: req.user._id,
-      status: { $in: ['confirmed', 'pending'] },
+      status: { $in: ['confirmed', 'waitlisted'] },
     });
 
     if (!registration) {
       return res.status(404).json({
         success: false,
-        message: 'No active registration found for this event.',
+        message: 'No active registration or waitlist entry found for this event.',
       });
     }
 
+    const wasConfirmed = registration.status === 'confirmed';
     registration.status = 'cancelled';
+    registration.cancelledAt = new Date();
     await registration.save();
 
-    // Decrement currentRegistrations atomically (keep >= 0)
-    const newCount = Math.max(0, (event.currentRegistrations || 1) - 1);
-    const updatedEvent = await Event.findByIdAndUpdate(
-      event._id,
-      { $set: { currentRegistrations: newCount } },
-      { new: true }
-    );
+    let updatedEvent = event;
+
+    if (wasConfirmed) {
+      updatedEvent = await Event.findOneAndUpdate(
+        { _id: event._id, confirmedCount: { $gt: 0 } },
+        { $inc: { confirmedCount: -1, currentRegistrations: -1 } },
+        { new: true }
+      ) || event;
+
+      const promotionResult = await promoteNextInLine(event._id);
+      if (promotionResult?.event) {
+        updatedEvent = promotionResult.event;
+      }
+    }
 
     res.json({
       success: true,
-      message: 'Registration successfully cancelled.',
+      message: wasConfirmed
+        ? 'Registration successfully cancelled.'
+        : 'Removed from event waitlist.',
       data: {
         currentRegistrations: updatedEvent.currentRegistrations,
+        confirmedCount: updatedEvent.confirmedCount,
         maxCapacity: updatedEvent.maxCapacity,
         isRegistered: false,
+        isWaitlisted: false,
       },
     });
   } catch (error) {
