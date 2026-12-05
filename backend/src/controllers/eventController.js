@@ -123,6 +123,8 @@ export const createEvent = async (req, res) => {
       registrationStartDate: registrationStartDate || new Date(),
       registrationDeadline: registrationDeadline || eventDate,
       maxCapacity: Number(maxCapacity) || 100,
+      waitlistEnabled: req.body.waitlistEnabled !== undefined ? Boolean(req.body.waitlistEnabled) : true,
+      waitlistCapacity: req.body.waitlistCapacity ? Number(req.body.waitlistCapacity) : null,
       eventType: eventType || 'Individual',
       minTeamSize: Number(minTeamSize) || 1,
       maxTeamSize: Number(maxTeamSize) || 1,
@@ -197,6 +199,7 @@ export const updateEvent = async (req, res) => {
     }
 
     const previousStatus = event.status;
+    const oldCapacity = event.maxCapacity;
     const allowedUpdates = [
       'title',
       'shortDescription',
@@ -210,6 +213,8 @@ export const updateEvent = async (req, res) => {
       'registrationStartDate',
       'registrationDeadline',
       'maxCapacity',
+      'waitlistEnabled',
+      'waitlistCapacity',
       'eventType',
       'minTeamSize',
       'maxTeamSize',
@@ -229,6 +234,20 @@ export const updateEvent = async (req, res) => {
     });
 
     await event.save();
+
+    // Auto-promote waitlisted students in FIFO order when capacity increases
+    if (event.maxCapacity > oldCapacity) {
+      const addedSeats = event.maxCapacity - oldCapacity;
+      for (let i = 0; i < addedSeats; i++) {
+        const promoted = await promoteNextInLine(event._id);
+        if (!promoted) break;
+      }
+      const refreshed = await Event.findById(event._id);
+      if (refreshed) {
+        event.confirmedCount = refreshed.confirmedCount;
+        event.currentRegistrations = refreshed.currentRegistrations;
+      }
+    }
 
     let finalMessage = 'Event updated successfully';
 
