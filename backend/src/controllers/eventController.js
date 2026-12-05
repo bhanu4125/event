@@ -1362,3 +1362,39 @@ export const getEventRegistrationStatus = async (req, res) => {
   }
 };
 
+// 17. Get Event Waitlist Queue (Organizer/Admin only)
+export const getEventWaitlist = async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ success: false, message: 'Event not found' });
+    }
+
+    if (event.organizer.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: Only the event organizer or an admin can view the waitlist.',
+      });
+    }
+
+    const waitlist = await Registration.find({
+      event: event._id,
+      status: 'waitlisted',
+    })
+      .populate('participant', 'name email department year phone')
+      .populate('leader', 'name email department')
+      .populate('team', 'name')
+      .sort({ createdAt: 1 });
+
+    res.json({
+      success: true,
+      count: waitlist.length,
+      confirmedCount: event.confirmedCount ?? event.currentRegistrations ?? 0,
+      maxCapacity: event.maxCapacity,
+      data: waitlist,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
