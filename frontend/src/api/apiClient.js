@@ -50,4 +50,13 @@ apiClient.interceptors.response.use(
   }
 );
 
+export const cancelRegistration = (eventId) =>
+  apiClient.delete(`/events/${eventId}/register`);
+
+export const getEventWaitlist = (eventId) =>
+  apiClient.get(`/events/${eventId}/waitlist`);
+
+export const promoteWaitlistUser = (eventId, registrationId) =>
+  apiClient.patch(`/events/${eventId}/waitlist/${registrationId}/promote`);
+
 export default apiClient;
