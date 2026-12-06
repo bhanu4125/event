@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import EventCard from '../components/common/EventCard';
@@ -40,6 +40,7 @@ const DEPARTMENTS = [
 const PublicEventsPage = () => {
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     if (isAdmin) {
@@ -104,6 +105,28 @@ const PublicEventsPage = () => {
   useEffect(() => {
     fetchBookmarks();
   }, []);
+
+  useEffect(() => {
+    const eventId = searchParams.get('eventId');
+    if (!eventId) return;
+
+    const openEventFromQuery = async () => {
+      try {
+        const res = await apiClient.get(`/events/${eventId}`);
+        if (res.data.success && res.data.data) {
+          setSelectedEvent(res.data.data);
+          setIsModalOpen(true);
+        }
+      } catch (err) {
+        console.error('Failed to open event from notification:', err.message);
+      } finally {
+        searchParams.delete('eventId');
+        setSearchParams(searchParams, { replace: true });
+      }
+    };
+
+    openEventFromQuery();
+  }, [searchParams]);
 
   // Debounced search & filter refresh
   useEffect(() => {
