@@ -1135,10 +1135,10 @@ export const registerForEvent = async (req, res) => {
       }
     }
 
-    // Check duplicate active registration
+    // Check duplicate active registration (individual or as part of a team)
     const existingRegistration = await Registration.findOne({
       event: event._id,
-      participant: req.user._id,
+      $or: [{ participant: req.user._id }, { 'teamMembers.user': req.user._id }],
       status: { $in: ['confirmed', 'waitlisted'] },
     });
 
@@ -1152,6 +1152,12 @@ export const registerForEvent = async (req, res) => {
       });
     }
 
+    const cancelledRegistration = await Registration.findOne({
+      event: event._id,
+      participant: req.user._id,
+      status: 'cancelled',
+    });
+
     // Atomically claim a confirmed seat if capacity allows
     const updatedEvent = await Event.findOneAndUpdate(
       { _id: event._id, $expr: { $lt: ['$confirmedCount', '$maxCapacity'] } },
@@ -1160,13 +1166,22 @@ export const registerForEvent = async (req, res) => {
     );
 
     if (updatedEvent) {
-      const registration = await Registration.create({
-        event: event._id,
-        registrationType: 'individual',
-        participant: req.user._id,
-        status: 'confirmed',
-        registeredAt: new Date(),
-      });
+      let registration;
+      if (cancelledRegistration) {
+        cancelledRegistration.status = 'confirmed';
+        cancelledRegistration.registeredAt = new Date();
+        cancelledRegistration.cancelledAt = undefined;
+        cancelledRegistration.promotedAt = undefined;
+        registration = await cancelledRegistration.save();
+      } else {
+        registration = await Registration.create({
+          event: event._id,
+          registrationType: 'individual',
+          participant: req.user._id,
+          status: 'confirmed',
+          registeredAt: new Date(),
+        });
+      }
 
       await notify({
         recipientId: req.user._id,
@@ -1212,7 +1227,12 @@ export const registerForEvent = async (req, res) => {
       });
     }
 
-    const waitlistedRegistration = await Registration.create({
+    let waitlistedRegistration;
+    if (cancelledRegistration) {
+      // Delete and recreate so createdAt reflects the new waitlist join time for FIFO ordering
+      await Registration.deleteOne({ _id: cancelledRegistration._id });
+    }
+    waitlistedRegistration = await Registration.create({
       event: event._id,
       registrationType: 'individual',
       participant: req.user._id,
