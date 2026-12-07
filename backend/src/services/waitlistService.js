@@ -1,5 +1,34 @@
 import Event from '../models/Event.js';
 import Registration from '../models/Registration.js';
+import Notification from '../models/Notification.js';
+
+export const notifyWaitlistPromotion = async (registration, event) => {
+  const recipientIds = [];
+  if (registration.participant) {
+    recipientIds.push(registration.participant);
+  } else if (registration.teamMembers?.length) {
+    registration.teamMembers.forEach((m) => {
+      if (m.user) recipientIds.push(m.user);
+    });
+  } else if (registration.leader) {
+    recipientIds.push(registration.leader);
+  }
+
+  for (const recipientId of recipientIds) {
+    try {
+      await Notification.create({
+        recipient: recipientId,
+        sender: event.organizer,
+        title: 'Waitlist Spot Confirmed!',
+        message: `A seat opened up for "${event.title}" and your registration has been automatically promoted to confirmed.`,
+        type: 'WAITLIST_PROMOTED',
+        event: event._id,
+      });
+    } catch (err) {
+      console.error('Waitlist promotion notification error:', err.message);
+    }
+  }
+};
 
 export const promoteNextInLine = async (eventId) => {
   // Atomically claim an available seat before promoting to prevent overbooking
@@ -26,6 +55,8 @@ export const promoteNextInLine = async (eventId) => {
     });
     return null;
   }
+
+  await notifyWaitlistPromotion(promoted, claimedEvent);
 
   return { registration: promoted, event: claimedEvent };
 };

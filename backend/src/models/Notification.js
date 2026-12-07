@@ -41,6 +41,7 @@ const notificationSchema = new mongoose.Schema(
         'registration_rejected',
         'member_removed',
         'leadership_transferred',
+        'WAITLIST_PROMOTED',
         'system',
       ],
       default: 'system',
