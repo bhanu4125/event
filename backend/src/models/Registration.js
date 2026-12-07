@@ -37,7 +37,7 @@ const registrationSchema = new mongoose.Schema(
     ],
     status: {
       type: String,
-      enum: ['draft', 'pending', 'confirmed', 'rejected', 'waitlisted', 'cancelled'],
+      enum: ['confirmed', 'waitlisted', 'cancelled'],
       default: 'confirmed',
       index: true,
     },
@@ -48,6 +48,12 @@ const registrationSchema = new mongoose.Schema(
     registeredAt: {
       type: Date,
       default: Date.now,
+    },
+    promotedAt: {
+      type: Date,
+    },
+    cancelledAt: {
+      type: Date,
     },
   },
   {
@@ -64,6 +70,7 @@ registrationSchema.index(
   { event: 1, team: 1 },
   { unique: true, partialFilterExpression: { team: { $exists: true } } }
 );
+registrationSchema.index({ event: 1, status: 1, createdAt: 1 });
 
 const Registration = mongoose.model('Registration', registrationSchema);
 export default Registration;
