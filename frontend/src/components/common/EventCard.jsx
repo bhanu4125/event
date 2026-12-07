@@ -44,7 +44,15 @@ const EventCard = ({
 
   const isTeamEvent = event.eventType === 'Team';
   const isCancelled = event.status === 'cancelled';
-  const seatsRemaining = Math.max(0, (event.maxCapacity || 0) - (event.currentRegistrations || 0));
+  const confirmedCount = event.confirmedCount ?? event.currentRegistrations ?? 0;
+  const seatsRemaining = Math.max(0, (event.maxCapacity || 0) - confirmedCount);
+  const isFull = seatsRemaining <= 0;
+  const waitlistEnabled = event.waitlistEnabled !== false;
+  const isWaitlistFull =
+    !waitlistEnabled ||
+    (event.waitlistCapacity !== null &&
+      event.waitlistCapacity !== undefined &&
+      (event.waitlistCount || 0) >= event.waitlistCapacity);
 
   return (
     <article
@@ -64,11 +72,26 @@ const EventCard = ({
             }}
           />
 
-          {/* Category Chip */}
-          <div className="absolute top-3 left-3 flex items-center gap-2">
+          {/* Category & Capacity Chip */}
+          <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
             <span className="px-2.5 py-1 rounded-md bg-white/95 text-slate-800 text-xs font-semibold shadow-sm border border-slate-200">
               {event.category}
             </span>
+            {!isCancelled && event.waitlistPosition ? (
+              <span className="px-2.5 py-1 rounded-md bg-amber-500 text-white text-xs font-bold shadow-sm">
+                Waitlist #{event.waitlistPosition}
+              </span>
+            ) : !isCancelled && isFull ? (
+              isWaitlistFull ? (
+                <span className="px-2.5 py-1 rounded-md bg-rose-600 text-white text-xs font-bold shadow-sm">
+                  Waitlist Full
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold shadow-sm">
+                  Seats Full · Waitlist Open
+                </span>
+              )
+            ) : null}
           </div>
 
           {/* Bookmark Button & Status */}
@@ -164,10 +187,14 @@ const EventCard = ({
                 e.stopPropagation();
                 if (onOpenDetails) onOpenDetails(event);
               }}
-              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-1 shadow-sm transition"
+              className={`px-3 py-1.5 rounded-lg text-white font-bold flex items-center gap-1 shadow-sm transition ${
+                isFull && !isWaitlistFull
+                  ? 'bg-amber-600 hover:bg-amber-700'
+                  : 'bg-indigo-600 hover:bg-indigo-700'
+              }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Join</span>
+              <span>{isFull && !isWaitlistFull ? 'Waitlist' : 'Join'}</span>
             </button>
           )}
 
