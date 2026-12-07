@@ -17,6 +17,7 @@
 - **Calendar & Timeline View:** Visual campus event calendar to avoid exam clashes and track registration deadlines.
 - **Personalized Recommendations:** Events tailored based on student department, interests, and academic year.
 - **Bookmarks & Registrations:** One-click event registration, QR-ready ticketing metadata, and saved events.
+- **Waitlist & Auto-Promotion:** Automatic FIFO waitlist enrollment when events reach capacity, live queue position tracking, and instant auto-promotion with alerts when seats open.
 - **Team Formation & Recruitment:** 
   - Create hackathon teams with specific skill tags (e.g., UI/UX, Backend, AI/ML).
   - Public Team Finder with search by skills and open member slots.
@@ -174,7 +175,10 @@ The database seeder (`npm run seed`) automatically prepares accounts for each po
 - `POST   /api/events` — Create new event draft (Organizer / Admin)
 - `PUT    /api/events/:id` — Update event details
 - `PATCH  /api/events/:id/status` — Approve, reject, or publish event (Admin)
-- `POST   /api/events/:id/register` — Register individual or team for an event
+- `POST   /api/events/:id/register` — Register individual or join waitlist when full
+- `DELETE /api/events/:id/register` — Cancel registration or leave waitlist (triggers FIFO auto-promotion)
+- `GET    /api/events/:id/waitlist` — Fetch ordered waitlist queue (Organizer / Admin)
+- `PATCH  /api/events/:id/waitlist/:registrationId/promote` — Manually promote waitlisted attendee (Organizer / Admin)
 
 ### Teams (`/api/teams`)
 - `GET    /api/teams` — Discover recruiting teams

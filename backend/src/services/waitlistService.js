@@ -56,7 +56,22 @@ export const promoteNextInLine = async (eventId) => {
     return null;
   }
 
-  await notifyWaitlistPromotion(promoted, claimedEvent);
+  // Adjust seat count if a promoted team registration occupies multiple seats
+  const extraSeats =
+    promoted.registrationType === 'team' && promoted.teamMembers?.length > 1
+      ? promoted.teamMembers.length - 1
+      : 0;
 
-  return { registration: promoted, event: claimedEvent };
+  let finalEvent = claimedEvent;
+  if (extraSeats > 0) {
+    finalEvent = await Event.findByIdAndUpdate(
+      eventId,
+      { $inc: { confirmedCount: extraSeats, currentRegistrations: extraSeats } },
+      { new: true }
+    );
+  }
+
+  await notifyWaitlistPromotion(promoted, finalEvent);
+
+  return { registration: promoted, event: finalEvent };
 };

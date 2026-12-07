@@ -855,26 +855,59 @@ export const registerTeam = async (req, res) => {
       });
     }
 
-    // Capacity Concurrency check: Ensure event capacity not exceeded
-    if (event.currentRegistrations >= event.maxCapacity) {
+    // Check duplicate active team registration or member overlap
+    const memberIds = team.members.map((m) => m.user._id);
+    const existingReg = await Registration.findOne({
+      event: event._id,
+      status: { $in: ['confirmed', 'waitlisted'] },
+      $or: [{ team: team._id }, { participant: { $in: memberIds } }, { 'teamMembers.user': { $in: memberIds } }],
+    });
+    if (existingReg) {
       return res.status(400).json({
         success: false,
-        message: 'Registration is full. No available participant slots remain.',
+        message: 'This team or one of its members already has an active registration or waitlist entry for this event.',
       });
     }
 
-    // Check duplicate team registration in Registration collection
-    const existingReg = await Registration.findOne({
-      event: event._id,
-      team: team._id,
-    });
-    if (existingReg) {
-      return res.status(400).json({ success: false, message: 'This team is already registered' });
+    // Atomically claim seats for the entire team
+    const updatedEvent = await Event.findOneAndUpdate(
+      { _id: event._id, $expr: { $lte: [{ $add: ['$confirmedCount', memberCount] }, '$maxCapacity'] } },
+      { $inc: { confirmedCount: memberCount, currentRegistrations: memberCount } },
+      { new: true }
+    );
+
+    let initialStatus = 'confirmed';
+    if (!updatedEvent) {
+      if (!event.waitlistEnabled) {
+        return res.status(400).json({
+          success: false,
+          message: 'Registration is full. Not enough seats remain for this team.',
+        });
+      }
+
+      const currentWaitlistCount = await Registration.countDocuments({
+        event: event._id,
+        status: 'waitlisted',
+      });
+      if (event.waitlistCapacity !== null && event.waitlistCapacity !== undefined && currentWaitlistCount >= event.waitlistCapacity) {
+        return res.status(400).json({
+          success: false,
+          message: 'Event and waitlist have reached full capacity.',
+        });
+      }
+
+      initialStatus = 'waitlisted';
     }
 
-    const initialStatus = event.requiresOrganizerApproval ? 'pending' : 'confirmed';
+    const cancelledTeamReg = await Registration.findOne({
+      event: event._id,
+      team: team._id,
+      status: 'cancelled',
+    });
+    if (cancelledTeamReg) {
+      await Registration.deleteOne({ _id: cancelledTeamReg._id });
+    }
 
-    // Create Registration document
     const registration = await Registration.create({
       event: event._id,
       registrationType: 'team',
@@ -889,11 +922,6 @@ export const registerTeam = async (req, res) => {
       status: initialStatus,
     });
 
-    // Atomically increment event currentRegistrations
-    await Event.findByIdAndUpdate(event._id, {
-      $inc: { currentRegistrations: memberCount },
-    });
-
     // Update team
     team.status = 'registered';
     team.isPublicRecruiting = false; // Close recruitment once registered
@@ -905,8 +933,11 @@ export const registerTeam = async (req, res) => {
       await notify({
         recipientId: m.user._id,
         senderId: req.user._id,
-        title: 'Team Officially Registered!',
-        message: `Team "${team.name}" has been registered for "${event.title}". Status: ${initialStatus}.`,
+        title: initialStatus === 'confirmed' ? 'Team Officially Registered!' : 'Team Added to Waitlist',
+        message:
+          initialStatus === 'confirmed'
+            ? `Team "${team.name}" has been registered for "${event.title}".`
+            : `Event "${event.title}" is currently full. Team "${team.name}" has been placed on the waitlist.`,
         type: 'team_registered',
         eventId: event._id,
       });
@@ -917,7 +948,7 @@ export const registerTeam = async (req, res) => {
       message:
         initialStatus === 'confirmed'
           ? 'Team successfully registered and confirmed!'
-          : 'Team registration submitted for organizer approval!',
+          : 'Event is full. Team has been added to the waitlist!',
       data: registration,
     });
   } catch (error) {
