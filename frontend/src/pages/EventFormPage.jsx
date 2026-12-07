@@ -76,6 +76,8 @@ const EventFormPage = () => {
     registrationStartDate: new Date().toISOString().split('T')[0],
     registrationDeadline: '',
     maxCapacity: 100,
+    waitlistEnabled: true,
+    waitlistCapacity: '',
     eventType: 'Individual',
     minTeamSize: 1,
     maxTeamSize: 1,
@@ -125,6 +127,8 @@ const EventFormPage = () => {
               ? new Date(evt.registrationDeadline).toISOString().split('T')[0]
               : '',
             maxCapacity: evt.maxCapacity,
+            waitlistEnabled: evt.waitlistEnabled !== undefined ? evt.waitlistEnabled : true,
+            waitlistCapacity: evt.waitlistCapacity ?? '',
             eventType: evt.eventType,
             minTeamSize: evt.minTeamSize || 1,
             maxTeamSize: evt.maxTeamSize || 1,
@@ -238,6 +242,11 @@ const EventFormPage = () => {
 
       const payload = {
         ...formData,
+        waitlistEnabled: Boolean(formData.waitlistEnabled),
+        waitlistCapacity:
+          formData.waitlistEnabled && formData.waitlistCapacity !== ''
+            ? Number(formData.waitlistCapacity)
+            : null,
         submitDirectly,
         resubmissionComments: 'Organizer updated details and resubmitted for approval',
       };
@@ -563,6 +572,36 @@ const EventFormPage = () => {
                   className="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
+
+              <div className="space-y-1 flex flex-col justify-end">
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer py-2">
+                  <input
+                    type="checkbox"
+                    name="waitlistEnabled"
+                    checked={formData.waitlistEnabled}
+                    onChange={handleChange}
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>Enable Waitlist</span>
+                </label>
+              </div>
+
+              {formData.waitlistEnabled && (
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700">
+                    Max Waitlist Capacity (Optional)
+                  </label>
+                  <input
+                    type="number"
+                    name="waitlistCapacity"
+                    min="1"
+                    value={formData.waitlistCapacity}
+                    onChange={handleChange}
+                    placeholder="Unlimited"
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              )}
 
               {formData.eventType === 'Team' && (
                 <>
