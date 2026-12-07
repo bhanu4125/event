@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import apiClient from '../api/apiClient';
+import apiClient, { getEventWaitlist, promoteWaitlistUser } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/common/StatusBadge';
 import ConfirmationModal from '../components/common/ConfirmationModal';
@@ -20,6 +20,9 @@ import {
   Search,
   RefreshCw,
   XCircle,
+  UserCheck,
+  Clock,
+  X,
 } from 'lucide-react';
 
 const OrganizerDashboard = () => {
@@ -43,6 +46,11 @@ const OrganizerDashboard = () => {
 
   // Modals state
   const [previewEvent, setPreviewEvent] = useState(null);
+  const [rosterEvent, setRosterEvent] = useState(null);
+  const [rosterTab, setRosterTab] = useState('waitlist');
+  const [waitlistQueue, setWaitlistQueue] = useState([]);
+  const [waitlistLoading, setWaitlistLoading] = useState(false);
+  const [promotingId, setPromotingId] = useState(null);
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
     title: '',
@@ -83,6 +91,45 @@ const OrganizerDashboard = () => {
   const showToast = (msg) => {
     setNotificationMsg(msg);
     setTimeout(() => setNotificationMsg(''), 4000);
+  };
+
+  const openRosterModal = async (evt) => {
+    setRosterEvent(evt);
+    setRosterTab('waitlist');
+    setWaitlistLoading(true);
+    try {
+      const res = await getEventWaitlist(evt._id);
+      setWaitlistQueue(res.data.data || []);
+    } catch (err) {
+      showToast(err.message || 'Failed to load waitlist');
+      setWaitlistQueue([]);
+    } finally {
+      setWaitlistLoading(false);
+    }
+  };
+
+  const handleManualPromote = async (registrationId) => {
+    if (!rosterEvent) return;
+    try {
+      setPromotingId(registrationId);
+      const res = await promoteWaitlistUser(rosterEvent._id, registrationId);
+      setWaitlistQueue((prev) => prev.filter((item) => item._id !== registrationId));
+      setRosterEvent((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentRegistrations: res.data.data.currentRegistrations,
+              confirmedCount: res.data.data.confirmedCount,
+            }
+          : null
+      );
+      showToast('Student promoted from waitlist to confirmed!');
+      fetchOrganizerData();
+    } catch (err) {
+      showToast(err.message || 'Failed to promote student');
+    } finally {
+      setPromotingId(null);
+    }
   };
 
   // Submit for approval
@@ -393,6 +440,16 @@ const OrganizerDashboard = () => {
                         <span>Preview</span>
                       </button>
 
+                      {['approved', 'published', 'completed'].includes(evt.status) && (
+                        <button
+                          onClick={() => openRosterModal(evt)}
+                          className="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold flex items-center gap-1.5 transition"
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          <span>Roster</span>
+                        </button>
+                      )}
+
                       {['draft', 'changes_requested', 'rejected', 'pending_approval'].includes(evt.status) && (
                         <Link
                           to={`/organizer/events/edit/${evt._id}`}
@@ -462,6 +519,109 @@ const OrganizerDashboard = () => {
         onClose={() => setPreviewEvent(null)}
         event={previewEvent}
       />
+
+      {/* Roster & Waitlist Modal */}
+      {rosterEvent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="relative w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">{rosterEvent.title}</h3>
+                <p className="text-xs text-slate-500">
+                  {rosterEvent.confirmedCount ?? rosterEvent.currentRegistrations ?? 0} / {rosterEvent.maxCapacity} confirmed seats
+                </p>
+              </div>
+              <button
+                onClick={() => setRosterEvent(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex border-b border-slate-200 px-5 bg-white">
+              <button
+                onClick={() => setRosterTab('confirmed')}
+                className={`py-3 px-4 text-xs font-bold border-b-2 transition ${
+                  rosterTab === 'confirmed'
+                    ? 'border-indigo-600 text-indigo-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                Confirmed ({rosterEvent.confirmedCount ?? rosterEvent.currentRegistrations ?? 0})
+              </button>
+              <button
+                onClick={() => setRosterTab('waitlist')}
+                className={`py-3 px-4 text-xs font-bold border-b-2 transition ${
+                  rosterTab === 'waitlist'
+                    ? 'border-amber-600 text-amber-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                Waitlist ({waitlistQueue.length})
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto flex-1">
+              {rosterTab === 'confirmed' ? (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+                  <p className="font-semibold text-slate-800">
+                    Confirmed Capacity: {rosterEvent.confirmedCount ?? rosterEvent.currentRegistrations ?? 0} / {rosterEvent.maxCapacity}
+                  </p>
+                  <p>
+                    Waitlist Status: {rosterEvent.waitlistEnabled !== false ? 'Enabled' : 'Disabled'}
+                    {rosterEvent.waitlistCapacity ? ` (Max ${rosterEvent.waitlistCapacity})` : ''}
+                  </p>
+                </div>
+              ) : waitlistLoading ? (
+                <div className="py-10 text-center text-xs text-slate-500">Loading waitlist queue...</div>
+              ) : waitlistQueue.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-500">
+                  No students currently on the waitlist.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                  {waitlistQueue.map((entry, idx) => {
+                    const person = entry.participant || entry.leader;
+                    return (
+                      <div key={entry._id} className="p-3.5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="h-7 w-7 rounded-lg bg-amber-100 text-amber-800 text-xs font-extrabold flex items-center justify-center shrink-0">
+                            #{idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 truncate">
+                              {entry.registrationType === 'team' && entry.team?.name
+                                ? `${entry.team.name} (${person?.name || 'Team'})`
+                                : person?.name || 'Student'}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {person?.email} {person?.department ? `• ${person.department}` : ''}
+                            </p>
+                            <p className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                              <Clock className="w-3 h-3" />
+                              <span>Joined {new Date(entry.createdAt).toLocaleString()}</span>
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleManualPromote(entry._id)}
+                          disabled={promotingId === entry._id}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1 shrink-0 transition"
+                        >
+                          <UserCheck className="w-3.5 h-3.5" />
+                          <span>{promotingId === entry._id ? 'Promoting...' : 'Promote'}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
