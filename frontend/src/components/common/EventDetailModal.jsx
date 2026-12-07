@@ -24,7 +24,7 @@ import {
 import StatusBadge from './StatusBadge';
 import AuditTimeline from './AuditTimeline';
 import { useAuth } from '../../context/AuthContext';
-import apiClient from '../../api/apiClient';
+import apiClient, { cancelRegistration } from '../../api/apiClient';
 
 const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
   const navigate = useNavigate();
@@ -35,6 +35,11 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
   const [liveRegistrations, setLiveRegistrations] = useState(event?.currentRegistrations || 0);
   const [maxCapacity, setMaxCapacity] = useState(event?.maxCapacity || 100);
   const [isRegistered, setIsRegistered] = useState(false);
+  const [isWaitlisted, setIsWaitlisted] = useState(false);
+  const [waitlistPosition, setWaitlistPosition] = useState(null);
+  const [waitlistCount, setWaitlistCount] = useState(0);
+  const [waitlistEnabled, setWaitlistEnabled] = useState(event?.waitlistEnabled !== false);
+  const [waitlistCapacity, setWaitlistCapacity] = useState(event?.waitlistCapacity ?? null);
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [submittingAction, setSubmittingAction] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState({ text: '', type: '' });
@@ -43,8 +48,12 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
   useEffect(() => {
     if (!isOpen || !event) return;
 
-    setLiveRegistrations(event.currentRegistrations || 0);
+    setLiveRegistrations(event.confirmedCount ?? event.currentRegistrations ?? 0);
     setMaxCapacity(event.maxCapacity || 100);
+    setWaitlistEnabled(event.waitlistEnabled !== false);
+    setWaitlistCapacity(event.waitlistCapacity ?? null);
+    setIsWaitlisted(false);
+    setWaitlistPosition(null);
     setFeedbackMsg({ text: '', type: '' });
 
     const fetchLiveStatus = async () => {
@@ -55,6 +64,11 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
           setLiveRegistrations(res.data.data.currentRegistrations);
           setMaxCapacity(res.data.data.maxCapacity);
           setIsRegistered(res.data.data.isRegistered);
+          setIsWaitlisted(Boolean(res.data.data.isWaitlisted));
+          setWaitlistPosition(res.data.data.waitlistPosition ?? null);
+          setWaitlistCount(res.data.data.waitlistCount ?? 0);
+          setWaitlistEnabled(res.data.data.waitlistEnabled !== false);
+          setWaitlistCapacity(res.data.data.waitlistCapacity ?? null);
         }
       } catch (err) {
         console.error('Failed to load registration status:', err.message);
@@ -71,8 +85,11 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
   const isTeamEvent = event.eventType === 'Team';
   const seatsRemaining = Math.max(0, maxCapacity - liveRegistrations);
   const percentFilled = Math.min(100, Math.round((liveRegistrations / (maxCapacity || 1)) * 100));
+  const isWaitlistFull =
+    !waitlistEnabled ||
+    (waitlistCapacity !== null && waitlistCapacity !== undefined && waitlistCount >= waitlistCapacity);
 
-  // Handle Individual Event Join / Register
+  // Handle Individual Event Join / Waitlist
   const handleJoinEvent = async () => {
     if (!isAuthenticated) {
       navigate('/login?portal=student');
@@ -83,19 +100,33 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
       setSubmittingAction(true);
       setFeedbackMsg({ text: '', type: '' });
       const res = await apiClient.post(`/events/${event._id}/register`);
-      
-      const newCount = res.data.data.currentRegistrations;
-      setLiveRegistrations(newCount);
-      setIsRegistered(true);
-      setFeedbackMsg({
-        text: 'You have successfully joined this event! Your seat is reserved.',
-        type: 'success',
-      });
+      const payload = res.data.data;
+
+      setLiveRegistrations(payload.currentRegistrations);
+      if (payload.status === 'waitlisted') {
+        setIsRegistered(false);
+        setIsWaitlisted(true);
+        setWaitlistPosition(payload.waitlistPosition);
+        setWaitlistCount((c) => c + 1);
+        setFeedbackMsg({
+          text: `Event is full. You joined the waitlist at position #${payload.waitlistPosition}.`,
+          type: 'info',
+        });
+      } else {
+        setIsRegistered(true);
+        setIsWaitlisted(false);
+        setWaitlistPosition(null);
+        setFeedbackMsg({
+          text: 'You have successfully joined this event! Your seat is reserved.',
+          type: 'success',
+        });
+      }
 
       if (onEventUpdated) {
         onEventUpdated({
           ...event,
-          currentRegistrations: newCount,
+          currentRegistrations: payload.currentRegistrations,
+          confirmedCount: payload.confirmedCount ?? payload.currentRegistrations,
         });
       }
     } catch (err) {
@@ -108,22 +139,32 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
     }
   };
 
-  // Handle Cancel Individual Registration
+  // Handle Cancel Individual Registration or Leave Waitlist
   const handleCancelRegistration = async () => {
-    if (!window.confirm('Are you sure you want to cancel your registration and release your seat?')) {
+    const confirmMessage = isWaitlisted
+      ? 'Are you sure you want to leave the waitlist for this event?'
+      : 'Are you sure you want to cancel your registration and release your seat?';
+
+    if (!window.confirm(confirmMessage)) {
       return;
     }
 
     try {
       setSubmittingAction(true);
       setFeedbackMsg({ text: '', type: '' });
-      const res = await apiClient.delete(`/events/${event._id}/register`);
+      const res = await cancelRegistration(event._id);
 
       const newCount = res.data.data.currentRegistrations;
+      const wasWaitlisted = isWaitlisted;
       setLiveRegistrations(newCount);
       setIsRegistered(false);
+      setIsWaitlisted(false);
+      setWaitlistPosition(null);
+      if (wasWaitlisted) {
+        setWaitlistCount((c) => Math.max(0, c - 1));
+      }
       setFeedbackMsg({
-        text: 'Your registration has been cancelled.',
+        text: wasWaitlisted ? 'You have left the waitlist.' : 'Your registration has been cancelled.',
         type: 'info',
       });
 
@@ -131,6 +172,7 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
         onEventUpdated({
           ...event,
           currentRegistrations: newCount,
+          confirmedCount: res.data.data.confirmedCount ?? newCount,
         });
       }
     } catch (err) {
@@ -374,56 +416,86 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
                     </button>
                   </div>
                 ) : (
-                  /* Individual Event Registration (The Join Button!) */
-                  <div className="p-4 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  /* Individual Event Registration (Join / Waitlist Flow) */
+                  <div
+                    className={`p-4 rounded-xl border flex flex-col sm:flex-row items-center justify-between gap-3 ${
+                      isWaitlisted
+                        ? 'bg-amber-50 border-amber-200'
+                        : 'bg-indigo-50 border-indigo-200'
+                    }`}
+                  >
                     <div>
                       <div className="flex items-center gap-2">
                         <h5 className="text-sm font-bold text-indigo-950">
-                          {isRegistered ? 'Registration Confirmed!' : 'Individual Event Registration'}
+                          {isRegistered
+                            ? 'Registration Confirmed!'
+                            : isWaitlisted
+                            ? `Waitlist Position #${waitlistPosition || 1}`
+                            : 'Individual Event Registration'}
                         </h5>
                         {isRegistered && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">
                             Registered
                           </span>
                         )}
+                        {isWaitlisted && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">
+                            Waitlisted
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-indigo-800 mt-0.5">
                         {isRegistered
                           ? `You are confirmed to attend at ${event.venue || 'Campus Venue'}. Seat reserved.`
+                          : isWaitlisted
+                          ? `You are #${waitlistPosition || 1} in line. You will be automatically promoted if a confirmed seat opens.`
                           : seatsRemaining > 0
                           ? `Venue capacity has ${seatsRemaining} seats available. Click Join to reserve your spot instantly.`
-                          : 'This event has reached full capacity. No seats remain.'}
+                          : !isWaitlistFull
+                          ? `Event is at full capacity (${waitlistCount} currently on waitlist). Join the waitlist to be auto-promoted if a seat opens.`
+                          : 'This event and its waitlist have reached full capacity.'}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      {isRegistered ? (
+                      {isRegistered || isWaitlisted ? (
                         <button
                           type="button"
                           onClick={handleCancelRegistration}
                           disabled={submittingAction}
                           className="px-3.5 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold transition"
                         >
-                          {submittingAction ? 'Processing...' : 'Cancel Registration'}
+                          {submittingAction
+                            ? 'Processing...'
+                            : isWaitlisted
+                            ? 'Leave Waitlist'
+                            : 'Cancel Registration'}
                         </button>
                       ) : (
                         <button
                           type="button"
                           onClick={handleJoinEvent}
-                          disabled={submittingAction || seatsRemaining <= 0}
+                          disabled={submittingAction || (seatsRemaining <= 0 && isWaitlistFull)}
                           className={`px-5 py-2.5 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition ${
-                            seatsRemaining <= 0
+                            seatsRemaining <= 0 && isWaitlistFull
                               ? 'bg-slate-400 cursor-not-allowed'
+                              : seatsRemaining <= 0
+                              ? 'bg-amber-600 hover:bg-amber-700'
                               : 'bg-indigo-600 hover:bg-indigo-700'
                           }`}
                         >
                           {submittingAction ? (
                             <>
                               <Loader2 className="w-4 h-4 animate-spin" />
-                              <span>Reserving Seat...</span>
+                              <span>{seatsRemaining <= 0 ? 'Joining Waitlist...' : 'Reserving Seat...'}</span>
                             </>
+                          ) : seatsRemaining <= 0 && isWaitlistFull ? (
+                            <span>Waitlist Full</span>
                           ) : seatsRemaining <= 0 ? (
-                            <span>Capacity Full</span>
+                            <>
+                              <UserPlus className="w-4 h-4" />
+                              <span>Join Waitlist</span>
+                            </>
                           ) : (
                             <>
                               <CheckCircle2 className="w-4 h-4" />

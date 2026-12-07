@@ -341,31 +341,63 @@ const Navbar = () => {
                           No notifications yet.
                         </div>
                       ) : (
-                        notifications.map((n) => (
-                          <div
-                            key={n._id}
-                            onClick={() => !n.isRead && handleMarkAsRead(n._id)}
-                            className={`p-3.5 hover:bg-slate-50 transition cursor-pointer flex items-start gap-3 ${
-                              !n.isRead ? 'bg-indigo-50/40' : ''
-                            }`}
-                          >
+                        notifications.map((n) => {
+                          const isPromotion = n.type === 'WAITLIST_PROMOTED';
+                          return (
                             <div
-                              className={`mt-1 h-2 w-2 rounded-full shrink-0 ${
-                                !n.isRead ? 'bg-indigo-600' : 'bg-transparent'
+                              key={n._id}
+                              onClick={() => {
+                                if (!n.isRead) handleMarkAsRead(n._id);
+                                if (n.event) {
+                                  setShowNotifications(false);
+                                  navigate(`/?eventId=${n.event}`);
+                                }
+                              }}
+                              className={`p-3.5 hover:bg-slate-50 transition cursor-pointer flex items-start gap-3 ${
+                                isPromotion
+                                  ? 'bg-emerald-50/70 border-l-2 border-emerald-500'
+                                  : !n.isRead
+                                  ? 'bg-indigo-50/40'
+                                  : ''
                               }`}
-                            />
-                            <div className="flex-1 space-y-0.5">
-                              <p className="text-xs font-semibold text-slate-900">{n.title}</p>
-                              <p className="text-xs text-slate-600 leading-snug">{n.message}</p>
-                              <span className="text-[10px] text-slate-400 block pt-0.5">
-                                {new Date(n.createdAt).toLocaleTimeString([], {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </span>
+                            >
+                              <div
+                                className={`mt-1 h-2 w-2 rounded-full shrink-0 ${
+                                  isPromotion
+                                    ? 'bg-emerald-500'
+                                    : !n.isRead
+                                    ? 'bg-indigo-600'
+                                    : 'bg-transparent'
+                                }`}
+                              />
+                              <div className="flex-1 space-y-0.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="text-xs font-semibold text-slate-900">{n.title}</p>
+                                  {isPromotion && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase shrink-0">
+                                      Promoted
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-slate-600 leading-snug">{n.message}</p>
+                                <div className="flex items-center justify-between pt-0.5">
+                                  <span className="text-[10px] text-slate-400">
+                                    {new Date(n.createdAt).toLocaleTimeString([], {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                  </span>
+                                  {isPromotion && n.event && (
+                                    <span className="text-[10px] font-semibold text-emerald-700 flex items-center gap-0.5">
+                                      <span>View event</span>
+                                      <ExternalLink className="w-2.5 h-2.5" />
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   </div>
