@@ -3,7 +3,7 @@ import EventAuditLog from '../models/EventAuditLog.js';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
 import Registration from '../models/Registration.js';
-import { promoteNextInLine } from '../services/waitlistService.js';
+import { promoteNextInLine, notifyWaitlistPromotion } from '../services/waitlistService.js';
 import jwt from 'jsonwebtoken';
 
 // Helper: create audit log
@@ -1392,6 +1392,64 @@ export const getEventWaitlist = async (req, res) => {
       confirmedCount: event.confirmedCount ?? event.currentRegistrations ?? 0,
       maxCapacity: event.maxCapacity,
       data: waitlist,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 18. Manually Promote Waitlisted Student (Organizer/Admin only)
+export const promoteWaitlistRegistration = async (req, res) => {
+  try {
+    const { id, registrationId } = req.params;
+    const event = await Event.findById(id);
+
+    if (!event) {
+      return res.status(404).json({ success: false, message: 'Event not found' });
+    }
+
+    if (event.organizer.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: Only the event organizer or an admin can promote waitlisted attendees.',
+      });
+    }
+
+    const registration = await Registration.findOneAndUpdate(
+      { _id: registrationId, event: event._id, status: 'waitlisted' },
+      { $set: { status: 'confirmed', promotedAt: new Date() } },
+      { new: true }
+    );
+
+    if (!registration) {
+      return res.status(404).json({
+        success: false,
+        message: 'Waitlisted registration not found or already promoted.',
+      });
+    }
+
+    const seatDelta =
+      registration.registrationType === 'team' && registration.teamMembers?.length
+        ? registration.teamMembers.length
+        : 1;
+
+    const updatedEvent = await Event.findByIdAndUpdate(
+      event._id,
+      { $inc: { confirmedCount: seatDelta, currentRegistrations: seatDelta } },
+      { new: true }
+    );
+
+    await notifyWaitlistPromotion(registration, updatedEvent);
+
+    res.json({
+      success: true,
+      message: 'Student promoted from waitlist to confirmed.',
+      data: {
+        registration,
+        confirmedCount: updatedEvent.confirmedCount,
+        currentRegistrations: updatedEvent.currentRegistrations,
+        maxCapacity: updatedEvent.maxCapacity,
+      },
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
