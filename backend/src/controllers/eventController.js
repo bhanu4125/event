@@ -1079,62 +1079,109 @@ export const registerForEvent = async (req, res) => {
       }
     }
 
-    // Live Capacity check
-    if (event.currentRegistrations >= event.maxCapacity) {
+    // Check duplicate active registration
+    const existingRegistration = await Registration.findOne({
+      event: event._id,
+      participant: req.user._id,
+      status: { $in: ['confirmed', 'waitlisted'] },
+    });
+
+    if (existingRegistration) {
+      return res.status(400).json({
+        success: false,
+        message:
+          existingRegistration.status === 'waitlisted'
+            ? 'You are already on the waitlist for this event.'
+            : 'You are already registered for this event.',
+      });
+    }
+
+    // Atomically claim a confirmed seat if capacity allows
+    const updatedEvent = await Event.findOneAndUpdate(
+      { _id: event._id, $expr: { $lt: ['$confirmedCount', '$maxCapacity'] } },
+      { $inc: { confirmedCount: 1, currentRegistrations: 1 } },
+      { new: true }
+    );
+
+    if (updatedEvent) {
+      const registration = await Registration.create({
+        event: event._id,
+        registrationType: 'individual',
+        participant: req.user._id,
+        status: 'confirmed',
+        registeredAt: new Date(),
+      });
+
+      await notify({
+        recipientId: req.user._id,
+        senderId: req.user._id,
+        title: 'Registration Confirmed!',
+        message: `You have successfully registered for "${event.title}". Venue: ${event.venue || 'Campus Main Venue'}.`,
+        type: 'registration_confirmed',
+        eventId: event._id,
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: 'Successfully registered for the event!',
+        data: {
+          registrationId: registration._id,
+          status: 'confirmed',
+          currentRegistrations: updatedEvent.currentRegistrations,
+          confirmedCount: updatedEvent.confirmedCount,
+          maxCapacity: updatedEvent.maxCapacity,
+          isRegistered: true,
+          isWaitlisted: false,
+        },
+      });
+    }
+
+    // Event is at capacity: enroll on waitlist if enabled and under cap
+    if (!event.waitlistEnabled) {
       return res.status(400).json({
         success: false,
         message: `Event has reached maximum capacity (${event.maxCapacity} seats). No available seats remaining.`,
       });
     }
 
-    // Check duplicate active registration
-    const existingRegistration = await Registration.findOne({
+    const currentWaitlistCount = await Registration.countDocuments({
       event: event._id,
-      participant: req.user._id,
-      status: { $in: ['confirmed', 'pending'] },
+      status: 'waitlisted',
     });
 
-    if (existingRegistration) {
+    if (event.waitlistCapacity !== null && event.waitlistCapacity !== undefined && currentWaitlistCount >= event.waitlistCapacity) {
       return res.status(400).json({
         success: false,
-        message: 'You are already registered for this event.',
+        message: `Event and waitlist have reached full capacity (${event.waitlistCapacity} waitlisted).`,
       });
     }
 
-    // Create Registration
-    const registration = await Registration.create({
+    const waitlistedRegistration = await Registration.create({
       event: event._id,
       registrationType: 'individual',
       participant: req.user._id,
-      status: 'confirmed',
+      status: 'waitlisted',
       registeredAt: new Date(),
     });
 
-    // Atomically increment currentRegistrations on Event
-    const updatedEvent = await Event.findByIdAndUpdate(
-      event._id,
-      { $inc: { currentRegistrations: 1 } },
-      { new: true }
-    );
-
-    // Send in-app notification
-    await notify({
-      recipientId: req.user._id,
-      senderId: req.user._id,
-      title: 'Registration Confirmed!',
-      message: `You have successfully registered for "${event.title}". Venue: ${event.venue || 'Campus Main Venue'}.`,
-      type: 'registration_confirmed',
-      eventId: event._id,
+    const waitlistPosition = await Registration.countDocuments({
+      event: event._id,
+      status: 'waitlisted',
+      createdAt: { $lte: waitlistedRegistration.createdAt },
     });
 
     res.status(201).json({
       success: true,
-      message: 'Successfully registered for the event!',
+      message: `Event is full. You have been added to the waitlist at position #${waitlistPosition}.`,
       data: {
-        registrationId: registration._id,
-        currentRegistrations: updatedEvent.currentRegistrations,
-        maxCapacity: updatedEvent.maxCapacity,
-        isRegistered: true,
+        registrationId: waitlistedRegistration._id,
+        status: 'waitlisted',
+        waitlistPosition,
+        currentRegistrations: event.currentRegistrations,
+        confirmedCount: event.confirmedCount,
+        maxCapacity: event.maxCapacity,
+        isRegistered: false,
+        isWaitlisted: true,
       },
     });
   } catch (error) {
