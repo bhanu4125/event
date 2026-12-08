@@ -14,6 +14,8 @@ import {
   ChevronRight,
   Sparkles,
   Users,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -50,6 +52,7 @@ const PublicEventsPage = () => {
 
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedDepartment, setSelectedDepartment] = useState('All');
@@ -79,6 +82,7 @@ const PublicEventsPage = () => {
   const fetchEvents = async () => {
     try {
       setLoading(true);
+      setFetchError('');
       const queryParams = new URLSearchParams();
       if (selectedCategory !== 'All') queryParams.append('category', selectedCategory);
       if (selectedDepartment !== 'All') queryParams.append('department', selectedDepartment);
@@ -97,6 +101,7 @@ const PublicEventsPage = () => {
       setTotalCount(res.data.total || 0);
     } catch (err) {
       console.error('Error fetching public events:', err);
+      setFetchError(err.message || 'Unable to load events right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -385,6 +390,26 @@ const PublicEventsPage = () => {
             </button>
           )}
         </div>
+
+        {fetchError && (
+          <div
+            role="alert"
+            className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5 text-xs font-semibold">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{fetchError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchEvents}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 text-xs font-bold self-start sm:self-auto transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        )}
 
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
