@@ -715,9 +715,22 @@ export const getPublicEvents = async (req, res) => {
 
     // Date Range
     if (dateFrom || dateTo) {
-      query.eventDate = {};
-      if (dateFrom) query.eventDate.$gte = new Date(dateFrom);
-      if (dateTo) query.eventDate.$lte = new Date(dateTo);
+      const dateQuery = {};
+      if (dateFrom) {
+        const parsedFrom = new Date(dateFrom);
+        if (!Number.isNaN(parsedFrom.getTime())) {
+          dateQuery.$gte = parsedFrom;
+        }
+      }
+      if (dateTo) {
+        const parsedTo = new Date(dateTo);
+        if (!Number.isNaN(parsedTo.getTime())) {
+          dateQuery.$lte = parsedTo;
+        }
+      }
+      if (Object.keys(dateQuery).length > 0) {
+        query.eventDate = dateQuery;
+      }
     }
 
     // Registration Open
@@ -726,19 +739,23 @@ export const getPublicEvents = async (req, res) => {
       query.registrationDeadline = { $gte: now };
     }
 
-    // Available Seats
+    // Available Seats (prefer confirmedCount, fallback to currentRegistrations)
     if (availableSeatsOnly === 'true') {
-      query.$expr = { $lt: ['$currentRegistrations', '$maxCapacity'] };
+      query.$expr = {
+        $lt: [{ $ifNull: ['$confirmedCount', '$currentRegistrations'] }, '$maxCapacity'],
+      };
     }
 
-    // Text Search
+    // Text Search (escape regex metacharacters to prevent invalid regex / ReDoS)
     if (search && search.trim()) {
-      const trimmedSearch = search.trim();
+      const escapedSearch = search
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.$or = [
-        { title: { $regex: trimmedSearch, $options: 'i' } },
-        { shortDescription: { $regex: trimmedSearch, $options: 'i' } },
-        { detailedDescription: { $regex: trimmedSearch, $options: 'i' } },
-        { venue: { $regex: trimmedSearch, $options: 'i' } },
+        { title: { $regex: escapedSearch, $options: 'i' } },
+        { shortDescription: { $regex: escapedSearch, $options: 'i' } },
+        { detailedDescription: { $regex: escapedSearch, $options: 'i' } },
+        { venue: { $regex: escapedSearch, $options: 'i' } },
       ];
     }
 
@@ -750,7 +767,7 @@ export const getPublicEvents = async (req, res) => {
     else if (sortBy === 'capacity') sortOptions = { maxCapacity: -1 };
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.max(1, parseInt(limit, 10) || 9);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 9));
     const skip = (pageNum - 1) * limitNum;
 
     const total = await Event.countDocuments(query);
