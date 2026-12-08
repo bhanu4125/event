@@ -53,10 +53,17 @@ const ConfirmationModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirmation-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150"
+    >
       <div className="relative w-full max-w-lg p-6 rounded-2xl bg-white border border-slate-200 shadow-xl space-y-5">
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Close modal"
           className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition"
         >
           <X className="w-5 h-5" />
@@ -67,7 +74,7 @@ const ConfirmationModal = ({
             {getIcon()}
           </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-bold text-slate-900 tracking-tight">{title}</h3>
+            <h3 id="confirmation-modal-title" className="text-lg font-bold text-slate-900 tracking-tight">{title}</h3>
             <p className="text-sm text-slate-600 leading-relaxed">{message}</p>
           </div>
         </div>

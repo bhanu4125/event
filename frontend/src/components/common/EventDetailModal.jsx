@@ -186,11 +186,18 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="event-detail-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+    >
       <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Close event details"
           className="absolute top-4 right-4 z-10 p-2 text-slate-500 hover:text-slate-900 bg-white/90 hover:bg-white rounded-full border border-slate-200 shadow-sm transition"
         >
           <X className="w-5 h-5" />
@@ -216,7 +223,7 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
                 </span>
                 <StatusBadge status={event.status} size="sm" />
               </div>
-              <h2 className="text-2xl font-black text-white drop-shadow-md">
+              <h2 id="event-detail-modal-title" className="text-2xl font-black text-white drop-shadow-md">
                 {event.title}
               </h2>
             </div>

@@ -56,8 +56,17 @@ const EventCard = ({
 
   return (
     <article
+      tabIndex={0}
+      role="button"
+      aria-label={`View details for ${event.title}`}
       onClick={() => onOpenDetails && onOpenDetails(event)}
-      className="clean-card group flex flex-col justify-between overflow-hidden cursor-pointer"
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && onOpenDetails) {
+          e.preventDefault();
+          onOpenDetails(event);
+        }
+      }}
+      className="clean-card group flex flex-col justify-between overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
     >
       <div>
         {/* Poster Header */}
@@ -101,6 +110,8 @@ const EventCard = ({
               type="button"
               onClick={toggleBookmark}
               disabled={bookmarkLoading}
+              aria-label={bookmarked ? `Remove ${event.title} from bookmarks` : `Bookmark ${event.title}`}
+              aria-pressed={bookmarked}
               className={`p-2 rounded-lg border backdrop-blur-sm transition shadow-sm ${
                 bookmarked
                   ? 'bg-indigo-600 text-white border-indigo-600'
