@@ -2,6 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
+  validateEmail,
+  validatePassword,
+  validateRequired,
+  validateFields,
+} from '../utils/validation';
+import {
   GraduationCap,
   Sparkles,
   ShieldAlert,
@@ -127,6 +133,16 @@ const LoginPage = () => {
     e.preventDefault();
     setErrorMessage('');
     setErrorCode('');
+
+    const { isValid, errors } = validateFields({
+      email: () => validateEmail(email),
+      password: () => validateRequired(password, 'Password'),
+    });
+    if (!isValid) {
+      setErrorMessage(Object.values(errors)[0]);
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -151,6 +167,17 @@ const LoginPage = () => {
     e.preventDefault();
     setErrorMessage('');
     setErrorCode('');
+
+    const { isValid, errors } = validateFields({
+      name: () => validateRequired(regName, 'Full name'),
+      email: () => validateEmail(regEmail),
+      password: () => validatePassword(regPassword, 6),
+    });
+    if (!isValid) {
+      setErrorMessage(Object.values(errors)[0]);
+      return;
+    }
+
     setLoading(true);
 
     try {
