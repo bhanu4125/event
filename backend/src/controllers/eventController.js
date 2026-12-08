@@ -4,6 +4,7 @@ import Notification from '../models/Notification.js';
 import User from '../models/User.js';
 import Registration from '../models/Registration.js';
 import { promoteNextInLine, notifyWaitlistPromotion } from '../services/waitlistService.js';
+import { validateEventPayload } from '../utils/eventValidation.js';
 import jwt from 'jsonwebtoken';
 
 // Helper: create audit log
@@ -81,6 +82,9 @@ export const createEvent = async (req, res) => {
       academicYearRestrictions,
       isPaid,
       registrationFee,
+      isOnline,
+      teamFormationDeadline,
+      requiresOrganizerApproval,
       rules,
       contactInfo,
       submitDirectly, // boolean: submit directly for approval
@@ -105,6 +109,15 @@ export const createEvent = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: `Invalid category. Must be one of: ${EVENT_CATEGORIES.join(', ')}`,
+      });
+    }
+
+    const validationErrors = validateEventPayload(req.body);
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: validationErrors[0],
+        errors: validationErrors,
       });
     }
 
@@ -133,6 +146,9 @@ export const createEvent = async (req, res) => {
       academicYearRestrictions: academicYearRestrictions?.length ? academicYearRestrictions : ['All Years'],
       isPaid: Boolean(isPaid),
       registrationFee: isPaid ? Number(registrationFee) || 0 : 0,
+      isOnline: Boolean(isOnline),
+      teamFormationDeadline: teamFormationDeadline || undefined,
+      requiresOrganizerApproval: Boolean(requiresOrganizerApproval),
       rules: rules || 'Follow campus code of conduct.',
       contactInfo,
       status: initialStatus,
@@ -223,9 +239,22 @@ export const updateEvent = async (req, res) => {
       'academicYearRestrictions',
       'isPaid',
       'registrationFee',
+      'isOnline',
+      'teamFormationDeadline',
+      'requiresOrganizerApproval',
       'rules',
       'contactInfo',
     ];
+
+    const mergedPayload = { ...event.toObject(), ...req.body };
+    const validationErrors = validateEventPayload(mergedPayload);
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: validationErrors[0],
+        errors: validationErrors,
+      });
+    }
 
     allowedUpdates.forEach((field) => {
       if (req.body[field] !== undefined) {
