@@ -18,6 +18,7 @@ import {
   registerForEvent,
   unregisterFromEvent,
   getEventRegistrationStatus,
+  getMyRegistrations,
   getEventWaitlist,
   promoteWaitlistRegistration,
 } from '../controllers/eventController.js';
@@ -29,6 +30,7 @@ const router = express.Router();
 router.get('/public', getPublicEvents);
 router.get('/recommended', getRecommendedEvents);
 router.get('/calendar', getEventsCalendar);
+router.get('/my-registrations', protect, getMyRegistrations);
 
 // Organizer routes
 router.get('/organizer/my-events', protect, authorize('organizer', 'admin'), getOrganizerEvents);

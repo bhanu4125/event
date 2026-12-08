@@ -1430,6 +1430,43 @@ export const getEventRegistrationStatus = async (req, res) => {
   }
 };
 
+// 16b. Get Authenticated User's Event Registrations & Statuses
+export const getMyRegistrations = async (req, res) => {
+  try {
+    const registrations = await Registration.find({
+      $or: [{ participant: req.user._id }, { 'teamMembers.user': req.user._id }],
+    })
+      .populate('event', 'title category venue eventDate startTime endTime status posterUrl eventType isOnline maxCapacity confirmedCount')
+      .populate('team', 'name')
+      .sort({ updatedAt: -1 });
+
+    const enriched = await Promise.all(
+      registrations.map(async (reg) => {
+        const obj = reg.toObject();
+        if (reg.status === 'waitlisted' && reg.event?._id) {
+          const aheadCount = await Registration.countDocuments({
+            event: reg.event._id,
+            status: 'waitlisted',
+            createdAt: { $lte: reg.createdAt },
+          });
+          obj.waitlistPosition = aheadCount;
+        } else {
+          obj.waitlistPosition = null;
+        }
+        return obj;
+      })
+    );
+
+    res.json({
+      success: true,
+      count: enriched.length,
+      data: enriched,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // 17. Get Event Waitlist Queue (Organizer/Admin only)
 export const getEventWaitlist = async (req, res) => {
   try {
