@@ -55,6 +55,9 @@ const PublicEventsPage = () => {
   const [selectedDepartment, setSelectedDepartment] = useState('All');
   const [selectedEventType, setSelectedEventType] = useState('All');
   const [isPaidFilter, setIsPaidFilter] = useState('All');
+  const [isOnlineFilter, setIsOnlineFilter] = useState('All');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [registrationOpenOnly, setRegistrationOpenOnly] = useState(false);
   const [availableSeatsOnly, setAvailableSeatsOnly] = useState(false);
   const [sortBy, setSortBy] = useState('date_asc');
@@ -84,6 +87,9 @@ const PublicEventsPage = () => {
       if (selectedDepartment !== 'All') queryParams.append('department', selectedDepartment);
       if (selectedEventType !== 'All') queryParams.append('eventType', selectedEventType);
       if (isPaidFilter !== 'All') queryParams.append('isPaid', isPaidFilter);
+      if (isOnlineFilter !== 'All') queryParams.append('isOnline', isOnlineFilter);
+      if (dateFrom) queryParams.append('dateFrom', dateFrom);
+      if (dateTo) queryParams.append('dateTo', dateTo);
       if (registrationOpenOnly) queryParams.append('registrationOpenOnly', 'true');
       if (availableSeatsOnly) queryParams.append('availableSeatsOnly', 'true');
       if (search.trim()) queryParams.append('search', search.trim());
@@ -140,6 +146,9 @@ const PublicEventsPage = () => {
     selectedDepartment,
     selectedEventType,
     isPaidFilter,
+    isOnlineFilter,
+    dateFrom,
+    dateTo,
     registrationOpenOnly,
     availableSeatsOnly,
     sortBy,
@@ -152,6 +161,9 @@ const PublicEventsPage = () => {
     setSelectedDepartment('All');
     setSelectedEventType('All');
     setIsPaidFilter('All');
+    setIsOnlineFilter('All');
+    setDateFrom('');
+    setDateTo('');
     setRegistrationOpenOnly(false);
     setAvailableSeatsOnly(false);
     setSortBy('date_asc');
@@ -163,6 +175,9 @@ const PublicEventsPage = () => {
     (selectedDepartment !== 'All' ? 1 : 0) +
     (selectedEventType !== 'All' ? 1 : 0) +
     (isPaidFilter !== 'All' ? 1 : 0) +
+    (isOnlineFilter !== 'All' ? 1 : 0) +
+    (dateFrom ? 1 : 0) +
+    (dateTo ? 1 : 0) +
     (registrationOpenOnly ? 1 : 0) +
     (availableSeatsOnly ? 1 : 0);
 
@@ -248,7 +263,10 @@ const PublicEventsPage = () => {
 
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e) => {
+                  setSortBy(e.target.value);
+                  setPage(1);
+                }}
                 className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="date_asc">Date: Earliest First</option>
@@ -297,13 +315,16 @@ const PublicEventsPage = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
                 {/* Event Format */}
                 <div className="space-y-1">
                   <label className="font-semibold text-slate-600">Participation Format</label>
                   <select
                     value={selectedEventType}
-                    onChange={(e) => setSelectedEventType(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedEventType(e.target.value);
+                      setPage(1);
+                    }}
                     className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 focus:outline-none"
                   >
                     <option value="All">All Formats</option>
@@ -317,7 +338,10 @@ const PublicEventsPage = () => {
                   <label className="font-semibold text-slate-600">Admission Fee</label>
                   <select
                     value={isPaidFilter}
-                    onChange={(e) => setIsPaidFilter(e.target.value)}
+                    onChange={(e) => {
+                      setIsPaidFilter(e.target.value);
+                      setPage(1);
+                    }}
                     className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 focus:outline-none"
                   >
                     <option value="All">All Events</option>
@@ -326,12 +350,32 @@ const PublicEventsPage = () => {
                   </select>
                 </div>
 
+                {/* Mode (Online / In-Person) */}
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-600">Event Mode</label>
+                  <select
+                    value={isOnlineFilter}
+                    onChange={(e) => {
+                      setIsOnlineFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 focus:outline-none"
+                  >
+                    <option value="All">All Modes</option>
+                    <option value="false">In-Person / On-Campus</option>
+                    <option value="true">Online / Virtual</option>
+                  </select>
+                </div>
+
                 {/* Department */}
                 <div className="space-y-1">
                   <label className="font-semibold text-slate-600">Target Department</label>
                   <select
                     value={selectedDepartment}
-                    onChange={(e) => setSelectedDepartment(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedDepartment(e.target.value);
+                      setPage(1);
+                    }}
                     className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 focus:outline-none"
                   >
                     {DEPARTMENTS.map((d) => (
@@ -342,13 +386,45 @@ const PublicEventsPage = () => {
                   </select>
                 </div>
 
+                {/* Date From */}
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-600">From Date</label>
+                  <input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => {
+                      setDateFrom(e.target.value);
+                      setPage(1);
+                    }}
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 focus:outline-none"
+                  />
+                </div>
+
+                {/* Date To */}
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-600">To Date</label>
+                  <input
+                    type="date"
+                    value={dateTo}
+                    min={dateFrom || undefined}
+                    onChange={(e) => {
+                      setDateTo(e.target.value);
+                      setPage(1);
+                    }}
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 focus:outline-none"
+                  />
+                </div>
+
                 {/* Toggles */}
-                <div className="flex flex-col justify-end space-y-2 pt-2 sm:pt-0">
+                <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-6 pt-1">
                   <label className="flex items-center gap-2 cursor-pointer text-slate-700">
                     <input
                       type="checkbox"
                       checked={registrationOpenOnly}
-                      onChange={(e) => setRegistrationOpenOnly(e.target.checked)}
+                      onChange={(e) => {
+                        setRegistrationOpenOnly(e.target.checked);
+                        setPage(1);
+                      }}
                       className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
                     />
                     <span>Registration Open Only</span>
@@ -357,7 +433,10 @@ const PublicEventsPage = () => {
                     <input
                       type="checkbox"
                       checked={availableSeatsOnly}
-                      onChange={(e) => setAvailableSeatsOnly(e.target.checked)}
+                      onChange={(e) => {
+                        setAvailableSeatsOnly(e.target.checked);
+                        setPage(1);
+                      }}
                       className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
                     />
                     <span>Available Seats Only</span>
