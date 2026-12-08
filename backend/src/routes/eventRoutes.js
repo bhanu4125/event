@@ -8,6 +8,7 @@ import {
   requestChanges,
   publishEvent,
   cancelEvent,
+  getEventCategories,
   getPublicEvents,
   getRecommendedEvents,
   getEventsCalendar,
@@ -26,6 +27,7 @@ import { protect, authorize, validateObjectId } from '../middleware/auth.js';
 const router = express.Router();
 
 // Public discovery routes
+router.get('/categories', getEventCategories);
 router.get('/public', getPublicEvents);
 router.get('/recommended', getRecommendedEvents);
 router.get('/calendar', getEventsCalendar);

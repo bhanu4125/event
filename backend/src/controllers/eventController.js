@@ -687,6 +687,32 @@ export const cancelEvent = async (req, res) => {
   }
 };
 
+// 9a. Event Categories with Live Published Counts
+export const getEventCategories = async (req, res) => {
+  try {
+    const counts = await Event.aggregate([
+      { $match: { status: 'published' } },
+      { $group: { _id: '$category', count: { $sum: 1 } } },
+    ]);
+
+    const countMap = new Map(counts.map((item) => [item._id, item.count]));
+    const categories = EVENT_CATEGORIES.map((name) => ({
+      name,
+      count: countMap.get(name) || 0,
+    }));
+
+    const totalPublished = categories.reduce((sum, item) => sum + item.count, 0);
+
+    res.json({
+      success: true,
+      totalPublished,
+      data: categories,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // 9. Public Events (Advanced Search, Filtering, Sorting & Pagination)
 export const getPublicEvents = async (req, res) => {
   try {
