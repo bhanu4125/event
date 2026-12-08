@@ -165,20 +165,30 @@ The database seeder (`npm run seed`) automatically prepares accounts for each po
 ### Authentication (`/api/auth`)
 - `POST /api/auth/register` — Register a student or organizer account
 - `POST /api/auth/login` — Sign in and obtain JWT token
+- `POST /api/auth/demo-login` — Quick demo sign-in for Student, Organizer, or Admin portals
 - `GET  /api/auth/me` — Fetch authenticated user profile
+- `GET  /api/auth/interests` / `PUT /api/auth/interests` — Manage student interest tags
 
 ### Events (`/api/events`)
-- `GET    /api/events` — Retrieve published events (search, filter, pagination)
+- `GET    /api/events/public` — Retrieve published events (search, filters, sorting, pagination)
+- `GET    /api/events/categories` — List canonical event categories with live published counts
 - `GET    /api/events/recommended` — Personalized events for student
 - `GET    /api/events/calendar` — Events structured for calendar display
-- `GET    /api/events/:id` — Event details and registration status
+- `GET    /api/events/my-registrations` — Fetch authenticated user's confirmed, waitlisted, and cancelled registrations
+- `GET    /api/events/:id` — Event details and metadata
+- `GET    /api/events/:id/registration-status` — Live capacity, seat count, and user registration/waitlist status
 - `POST   /api/events` — Create new event draft (Organizer / Admin)
 - `PUT    /api/events/:id` — Update event details
-- `PATCH  /api/events/:id/status` — Approve, reject, or publish event (Admin)
+- `POST   /api/events/:id/submit` — Submit draft event for Admin approval
+- `POST   /api/events/:id/approve` / `reject` / `request-changes` — Admin governance actions
+- `POST   /api/events/:id/publish` — Publish approved event
 - `POST   /api/events/:id/register` — Register individual or join waitlist when full
 - `DELETE /api/events/:id/register` — Cancel registration or leave waitlist (triggers FIFO auto-promotion)
 - `GET    /api/events/:id/waitlist` — Fetch ordered waitlist queue (Organizer / Admin)
 - `PATCH  /api/events/:id/waitlist/:registrationId/promote` — Manually promote waitlisted attendee (Organizer / Admin)
+
+### Health Check
+- `GET /api/health` — Returns API status, timestamp, and MongoDB connection state
 
 ### Teams (`/api/teams`)
 - `GET    /api/teams` — Discover recruiting teams
@@ -192,6 +202,20 @@ The database seeder (`npm run seed`) automatically prepares accounts for each po
 - `GET    /api/bookmarks` — List bookmarked events
 - `POST   /api/bookmarks/:eventId` — Toggle event bookmark
 - `GET    /api/notifications` — Fetch user alerts and invitation updates
+
+---
+
+### 4. Running Tests & Production Builds
+- **Backend tests** (Node built-in test runner):
+  ```powershell
+  cd backend
+  npm test
+  ```
+- **Frontend production build**:
+  ```powershell
+  cd frontend
+  npm run build
+  ```
 
 ---
 
