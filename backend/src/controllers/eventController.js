@@ -4,6 +4,7 @@ import Notification from '../models/Notification.js';
 import User from '../models/User.js';
 import Registration from '../models/Registration.js';
 import { promoteNextInLine, notifyWaitlistPromotion } from '../services/waitlistService.js';
+import { isValidPosterUrl } from '../utils/urlValidation.js';
 import jwt from 'jsonwebtoken';
 
 // Helper: create audit log
@@ -105,6 +106,13 @@ export const createEvent = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: `Invalid category. Must be one of: ${EVENT_CATEGORIES.join(', ')}`,
+      });
+    }
+
+    if (!isValidPosterUrl(posterUrl)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Poster URL must be a valid http(s) URL or /uploads/ path',
       });
     }
 
@@ -226,6 +234,13 @@ export const updateEvent = async (req, res) => {
       'rules',
       'contactInfo',
     ];
+
+    if (req.body.posterUrl !== undefined && !isValidPosterUrl(req.body.posterUrl)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Poster URL must be a valid http(s) URL or /uploads/ path',
+      });
+    }
 
     allowedUpdates.forEach((field) => {
       if (req.body[field] !== undefined) {

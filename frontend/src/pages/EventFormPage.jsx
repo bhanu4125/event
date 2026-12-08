@@ -97,6 +97,7 @@ const EventFormPage = () => {
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(isEditMode);
   const [errors, setErrors] = useState({});
+  const [posterLoadError, setPosterLoadError] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [eventStatus, setEventStatus] = useState('');
   const [adminFeedback, setAdminFeedback] = useState('');
@@ -224,6 +225,23 @@ const EventFormPage = () => {
 
     if (formData.eventType === 'Team' && Number(formData.maxTeamSize) < Number(formData.minTeamSize)) {
       newErrors.maxTeamSize = 'Max team size cannot be smaller than min team size';
+    }
+
+    if (formData.posterUrl && formData.posterUrl.trim()) {
+      const trimmedPoster = formData.posterUrl.trim();
+      const isLocalUpload = trimmedPoster.startsWith('/uploads/');
+      let isValidHttp = false;
+      if (!isLocalUpload) {
+        try {
+          const parsed = new URL(trimmedPoster);
+          isValidHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+        } catch {
+          isValidHttp = false;
+        }
+      }
+      if (!isLocalUpload && !isValidHttp) {
+        newErrors.posterUrl = 'Poster URL must be a valid http(s) image URL';
+      }
     }
 
     setErrors(newErrors);
@@ -453,16 +471,49 @@ const EventFormPage = () => {
                   type="text"
                   name="posterUrl"
                   value={formData.posterUrl}
-                  onChange={handleChange}
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  onChange={(e) => {
+                    setPosterLoadError(false);
+                    handleChange(e);
+                  }}
+                  placeholder="https://images.unsplash.com/..."
+                  className={`w-full px-3.5 py-2 rounded-xl bg-slate-50 border text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white ${
+                    errors.posterUrl ? 'border-rose-500' : 'border-slate-300'
+                  }`}
                 />
+                {errors.posterUrl && (
+                  <p className="text-[11px] text-rose-600 font-medium">{errors.posterUrl}</p>
+                )}
+                {formData.posterUrl && !errors.posterUrl && (
+                  <div className="mt-2 flex items-center gap-3 p-2 rounded-xl bg-slate-50 border border-slate-200">
+                    {!posterLoadError ? (
+                      <img
+                        src={formData.posterUrl}
+                        alt="Poster preview"
+                        onError={() => setPosterLoadError(true)}
+                        className="h-14 w-24 rounded-lg object-cover border border-slate-200 shrink-0"
+                      />
+                    ) : (
+                      <div className="h-14 w-24 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-[10px] text-rose-600 font-semibold text-center px-1 shrink-0">
+                        Preview unavailable
+                      </div>
+                    )}
+                    <span className="text-[11px] text-slate-500">
+                      {posterLoadError
+                        ? 'Could not load image preview from this URL. Verify the image is publicly accessible.'
+                        : 'Live poster preview'}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-500">
                   <span>Presets:</span>
                   {SAMPLE_POSTERS.map((p, i) => (
                     <button
                       key={i}
                       type="button"
-                      onClick={() => setFormData({ ...formData, posterUrl: p })}
+                      onClick={() => {
+                        setPosterLoadError(false);
+                        setFormData({ ...formData, posterUrl: p });
+                      }}
                       className="h-6 w-9 rounded border border-slate-200 overflow-hidden hover:scale-105 transition"
                     >
                       <img src={p} alt={`p-${i}`} className="w-full h-full object-cover" />
