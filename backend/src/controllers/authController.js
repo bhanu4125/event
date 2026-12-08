@@ -1,8 +1,11 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { getJwtSecret } from '../config/jwt.js';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'eventra_super_secret_jwt_key_2026_xyz', {
+  return jwt.sign({ id }, getJwtSecret(), {
     expiresIn: '30d',
   });
 };
@@ -11,17 +14,39 @@ export const register = async (req, res) => {
   try {
     const { name, email, password, role, department, year, phone } = req.body;
 
-    const userExists = await User.findOne({ email });
+    if (!name || !name.trim() || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, email, and password are required',
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid email address',
+      });
+    }
+
+    if (typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters long',
+      });
+    }
+
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ success: false, message: 'User already exists with this email' });
     }
 
-    // Never trust client setting admin arbitrarily unless no admin exists, but allow organizer or student
-    const assignedRole = role === 'admin' ? 'admin' : (role === 'organizer' ? 'organizer' : 'student');
+    // Public self-registration is restricted to student and organizer roles only
+    const assignedRole = role === 'organizer' ? 'organizer' : 'student';
 
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password,
       role: assignedRole,
       department: department || 'Engineering',
