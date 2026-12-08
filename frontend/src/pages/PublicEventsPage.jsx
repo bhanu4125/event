@@ -59,6 +59,7 @@ const PublicEventsPage = () => {
   const [availableSeatsOnly, setAvailableSeatsOnly] = useState(false);
   const [sortBy, setSortBy] = useState('date_asc');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(9);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
@@ -89,7 +90,7 @@ const PublicEventsPage = () => {
       if (search.trim()) queryParams.append('search', search.trim());
       queryParams.append('sortBy', sortBy);
       queryParams.append('page', page);
-      queryParams.append('limit', 9);
+      queryParams.append('limit', limit);
 
       const res = await apiClient.get(`/events/public?${queryParams.toString()}`);
       setEvents(res.data.data || []);
@@ -144,6 +145,7 @@ const PublicEventsPage = () => {
     availableSeatsOnly,
     sortBy,
     page,
+    limit,
   ]);
 
   const handleClearFilters = () => {
@@ -371,19 +373,48 @@ const PublicEventsPage = () => {
 
       {/* Main Events Grid */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
-        <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <span>
-            Showing <strong className="text-slate-800">{events.length}</strong> of{' '}
-            <strong className="text-slate-800">{totalCount}</strong> published events
+            {totalCount > 0 ? (
+              <>
+                Showing{' '}
+                <strong className="text-slate-800">
+                  {(page - 1) * limit + 1}–{Math.min((page - 1) * limit + events.length, totalCount)}
+                </strong>{' '}
+                of <strong className="text-slate-800">{totalCount}</strong> published events
+              </>
+            ) : (
+              <>
+                Showing <strong className="text-slate-800">0</strong> published events
+              </>
+            )}
           </span>
-          {activeFiltersCount > 0 && (
-            <button
-              onClick={handleClearFilters}
-              className="text-indigo-600 font-semibold hover:underline"
-            >
-              Reset Filters
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-1.5 text-slate-600">
+              <span>Per page:</span>
+              <select
+                value={limit}
+                onChange={(e) => {
+                  setLimit(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value={6}>6</option>
+                <option value={9}>9</option>
+                <option value={12}>12</option>
+                <option value={18}>18</option>
+              </select>
+            </label>
+            {activeFiltersCount > 0 && (
+              <button
+                onClick={handleClearFilters}
+                className="text-indigo-600 font-semibold hover:underline"
+              >
+                Reset Filters
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -425,25 +456,65 @@ const PublicEventsPage = () => {
 
         {/* Pagination Controls */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 pt-8">
+          <nav aria-label="Event listings pagination" className="flex flex-wrap items-center justify-center gap-1.5 pt-8">
             <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              type="button"
+              onClick={() => {
+                setPage((p) => Math.max(1, p - 1));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               disabled={page === 1}
+              aria-label="Previous page"
               className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="text-xs font-semibold text-slate-700 px-3">
-              Page {page} of {totalPages}
-            </span>
+            {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+              .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+              .reduce((acc, p, idx, arr) => {
+                if (idx > 0 && p - arr[idx - 1] > 1) {
+                  acc.push(`ellipsis-${p}`);
+                }
+                acc.push(p);
+                return acc;
+              }, [])
+              .map((item) =>
+                typeof item === 'string' ? (
+                  <span key={item} className="px-2 text-xs text-slate-400">
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => {
+                      setPage(item);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    aria-current={page === item ? 'page' : undefined}
+                    className={`min-w-8 h-8 px-2.5 rounded-lg text-xs font-semibold border transition ${
+                      page === item
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
             <button
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              type="button"
+              onClick={() => {
+                setPage((p) => Math.min(totalPages, p + 1));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               disabled={page === totalPages}
+              aria-label="Next page"
               className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
-          </div>
+          </nav>
         )}
       </main>
 
