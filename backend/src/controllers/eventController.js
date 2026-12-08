@@ -1148,6 +1148,14 @@ export const registerForEvent = async (req, res) => {
       });
     }
 
+    // Registration opening window check
+    if (event.registrationStartDate && new Date(event.registrationStartDate) > new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Registration for this event has not opened yet.',
+      });
+    }
+
     // Deadline check with end-of-day handling for date-only pickers
     if (event.registrationDeadline) {
       const deadline = new Date(event.registrationDeadline);
@@ -1290,6 +1298,12 @@ export const registerForEvent = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'You are already registered or waitlisted for this event.',
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -1300,6 +1314,13 @@ export const unregisterFromEvent = async (req, res) => {
     const event = await Event.findById(req.params.id);
     if (!event) {
       return res.status(404).json({ success: false, message: 'Event not found' });
+    }
+
+    if (['cancelled', 'completed'].includes(event.status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot modify registration for a ${event.status} event.`,
+      });
     }
 
     const registration = await Registration.findOne({
