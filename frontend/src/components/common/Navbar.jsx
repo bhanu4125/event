@@ -18,6 +18,8 @@ import {
   ChevronDown,
   GraduationCap,
   ExternalLink,
+  Menu,
+  X,
 } from 'lucide-react';
 
 const Navbar = () => {
@@ -30,6 +32,7 @@ const Navbar = () => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPortalMenu, setShowPortalMenu] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pendingReviewCount, setPendingReviewCount] = useState(0);
 
   const notifRef = useRef(null);
@@ -84,6 +87,10 @@ const Navbar = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   const handleMarkAsRead = async (id) => {
     try {
@@ -553,8 +560,84 @@ const Navbar = () => {
               </Link>
             </div>
           )}
+
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <nav
+          aria-label="Mobile navigation"
+          className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1 text-sm font-semibold text-slate-700"
+        >
+          {isAdmin ? (
+            <>
+              <Link to="/calendar" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100">
+                <Calendar className="w-4 h-4 text-indigo-600" />
+                <span>Calendar</span>
+              </Link>
+              <Link to="/bookmarks" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100">
+                <Bookmark className="w-4 h-4 text-amber-500" />
+                <span>Saved</span>
+              </Link>
+              <Link to="/organizer" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100">
+                <Layers className="w-4 h-4 text-emerald-600" />
+                <span>Organizer</span>
+              </Link>
+              <Link to="/admin/approvals" className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-100">
+                <span className="flex items-center gap-2.5">
+                  <ShieldAlert className="w-4 h-4 text-purple-600" />
+                  <span>Approvals</span>
+                </span>
+                {pendingReviewCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold">
+                    {pendingReviewCount}
+                  </span>
+                )}
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100">
+                <Compass className="w-4 h-4 text-indigo-600" />
+                <span>Discover</span>
+              </Link>
+              <Link to="/calendar" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100">
+                <Calendar className="w-4 h-4 text-indigo-600" />
+                <span>Calendar</span>
+              </Link>
+              <Link to="/teams" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100">
+                <Users className="w-4 h-4 text-indigo-600" />
+                <span>Teams</span>
+              </Link>
+              <Link to="/recommended" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100">
+                <Sparkles className="w-4 h-4 text-amber-500" />
+                <span>For You</span>
+              </Link>
+              <Link to="/bookmarks" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100">
+                <Bookmark className="w-4 h-4 text-amber-500" />
+                <span>Saved</span>
+              </Link>
+              {isOrganizer && (
+                <Link to="/organizer" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-emerald-700">
+                  <Layers className="w-4 h-4 text-emerald-600" />
+                  <span>Organizer Studio</span>
+                </Link>
+              )}
+            </>
+          )}
+        </nav>
+      )}
     </header>
   );
 };
