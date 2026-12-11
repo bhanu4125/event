@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import EventCard from '../components/common/EventCard';
+import EventCardSkeleton from '../components/common/EventCardSkeleton';
 import EventDetailModal from '../components/common/EventDetailModal';
 import AdminNavTabs from '../components/common/AdminNavTabs';
 import { Bookmark, Compass, RefreshCw } from 'lucide-react';
@@ -69,10 +70,7 @@ const BookmarksPage = () => {
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-96 rounded-2xl bg-white border border-slate-200 animate-pulse"
-              />
+              <EventCardSkeleton key={i} />
             ))}
           </div>
         ) : bookmarkedEvents.length === 0 ? (
