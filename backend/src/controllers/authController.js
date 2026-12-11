@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { escapeRegex } from '../utils/regex.js';
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET || 'eventra_super_secret_jwt_key_2026_xyz', {
@@ -219,12 +220,13 @@ export const searchStudents = async (req, res) => {
       return res.json({ success: true, data: [] });
     }
 
+    const escapedQuery = escapeRegex(query.trim());
     const users = await User.find({
       _id: { $ne: req.user._id },
       $or: [
-        { name: { $regex: query.trim(), $options: 'i' } },
-        { email: { $regex: query.trim(), $options: 'i' } },
-        { department: { $regex: query.trim(), $options: 'i' } },
+        { name: { $regex: escapedQuery, $options: 'i' } },
+        { email: { $regex: escapedQuery, $options: 'i' } },
+        { department: { $regex: escapedQuery, $options: 'i' } },
       ],
     })
       .select('name email department year avatar')
