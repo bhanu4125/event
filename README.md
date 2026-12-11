@@ -125,6 +125,11 @@ cd event
    ```
    Backend will be running at `http://localhost:5000`.
 
+5. Run backend unit and integration tests:
+   ```powershell
+   npm test
+   ```
+
 ---
 
 ### 3. Frontend Setup
@@ -166,12 +171,16 @@ The database seeder (`npm run seed`) automatically prepares accounts for each po
 - `POST /api/auth/register` — Register a student or organizer account
 - `POST /api/auth/login` — Sign in and obtain JWT token
 - `GET  /api/auth/me` — Fetch authenticated user profile
+- `PATCH /api/auth/password` — Update authenticated user password
 
 ### Events (`/api/events`)
-- `GET    /api/events` — Retrieve published events (search, filter, pagination)
+- `GET    /api/events/public` — Retrieve published events (search, filter, pagination)
+- `GET    /api/events/categories` — List event categories with live published counts
 - `GET    /api/events/recommended` — Personalized events for student
 - `GET    /api/events/calendar` — Events structured for calendar display
+- `GET    /api/events/my-registrations` — Fetch authenticated user's registrations and waitlists
 - `GET    /api/events/:id` — Event details and registration status
+- `GET    /api/events/:id/ics` — Download iCalendar (.ics) file for event
 - `POST   /api/events` — Create new event draft (Organizer / Admin)
 - `PUT    /api/events/:id` — Update event details
 - `PATCH  /api/events/:id/status` — Approve, reject, or publish event (Admin)
@@ -179,6 +188,8 @@ The database seeder (`npm run seed`) automatically prepares accounts for each po
 - `DELETE /api/events/:id/register` — Cancel registration or leave waitlist (triggers FIFO auto-promotion)
 - `GET    /api/events/:id/waitlist` — Fetch ordered waitlist queue (Organizer / Admin)
 - `PATCH  /api/events/:id/waitlist/:registrationId/promote` — Manually promote waitlisted attendee (Organizer / Admin)
+- `GET    /api/events/:id/attendees` — Fetch confirmed attendees roster (Organizer / Admin)
+- `GET    /api/events/:id/attendees/export` — Export confirmed attendees as CSV (Organizer / Admin)
 
 ### Teams (`/api/teams`)
 - `GET    /api/teams` — Discover recruiting teams
@@ -192,6 +203,7 @@ The database seeder (`npm run seed`) automatically prepares accounts for each po
 - `GET    /api/bookmarks` — List bookmarked events
 - `POST   /api/bookmarks/:eventId` — Toggle event bookmark
 - `GET    /api/notifications` — Fetch user alerts and invitation updates
+- `DELETE /api/notifications/:id` — Delete a user notification
 
 ---
 
