@@ -7,6 +7,7 @@ import { promoteNextInLine, notifyWaitlistPromotion } from '../services/waitlist
 import { validateEventPayload } from '../utils/eventValidation.js';
 import { escapeRegex } from '../utils/regex.js';
 import { generateEventIcs } from '../utils/icsGenerator.js';
+import { verifyAuthToken } from '../utils/jwt.js';
 import jwt from 'jsonwebtoken';
 
 // Helper: create audit log
@@ -1607,6 +1608,94 @@ export const exportEventIcs = async (req, res) => {
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${safeSlug || 'event'}.ics"`);
     res.send(icsContent);
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 22. Get Confirmed Attendees Roster (Organizer/Admin only)
+export const getEventAttendees = async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ success: false, message: 'Event not found' });
+    }
+
+    if (event.organizer.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: Only the event organizer or an admin can view attendees.',
+      });
+    }
+
+    const attendees = await Registration.find({
+      event: event._id,
+      status: 'confirmed',
+    })
+      .populate('participant', 'name email department year phone')
+      .populate('leader', 'name email department')
+      .populate('team', 'name')
+      .sort({ registeredAt: 1 });
+
+    res.json({
+      success: true,
+      count: attendees.length,
+      data: attendees,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 23. Export Confirmed Attendees as CSV (Organizer/Admin only)
+export const exportEventAttendeesCsv = async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ success: false, message: 'Event not found' });
+    }
+
+    if (event.organizer.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: Only the event organizer or an admin can export attendees.',
+      });
+    }
+
+    const attendees = await Registration.find({
+      event: event._id,
+      status: 'confirmed',
+    })
+      .populate('participant', 'name email department year phone')
+      .populate('leader', 'name email department')
+      .populate('team', 'name')
+      .sort({ registeredAt: 1 });
+
+    const escapeCsv = (val = '') => `"${String(val).replace(/"/g, '""')}"`;
+    const rows = [
+      ['Name', 'Email', 'Department', 'Type', 'Registered At', 'Promoted At'].map(escapeCsv).join(','),
+    ];
+
+    for (const reg of attendees) {
+      const person = reg.participant || reg.leader || {};
+      const name = reg.registrationType === 'team' && reg.team?.name ? `${reg.team.name} (${person.name || ''})` : (person.name || '');
+      rows.push(
+        [
+          name,
+          person.email || '',
+          person.department || '',
+          reg.registrationType,
+          reg.registeredAt ? new Date(reg.registeredAt).toISOString() : '',
+          reg.promotedAt ? new Date(reg.promotedAt).toISOString() : '',
+        ]
+          .map(escapeCsv)
+          .join(',')
+      );
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="attendees-${event._id}.csv"`);
+    res.send(rows.join('\n'));
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
