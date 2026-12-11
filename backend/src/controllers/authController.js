@@ -11,13 +11,27 @@ export const register = async (req, res) => {
   try {
     const { name, email, password, role, department, year, phone } = req.body;
 
+    if (!name || !String(name).trim() || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, email, and password are required',
+      });
+    }
+
+    if (String(password).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters long',
+      });
+    }
+
     const userExists = await User.findOne({ email });
     if (userExists) {
       return res.status(400).json({ success: false, message: 'User already exists with this email' });
     }
 
-    // Never trust client setting admin arbitrarily unless no admin exists, but allow organizer or student
-    const assignedRole = role === 'admin' ? 'admin' : (role === 'organizer' ? 'organizer' : 'student');
+    // Public registration only permits student or organizer roles
+    const assignedRole = role === 'organizer' ? 'organizer' : 'student';
 
     const user = await User.create({
       name,
