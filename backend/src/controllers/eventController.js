@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import Registration from '../models/Registration.js';
 import { promoteNextInLine, notifyWaitlistPromotion } from '../services/waitlistService.js';
 import { validateEventPayload } from '../utils/eventValidation.js';
+import { escapeRegex } from '../utils/regex.js';
 import jwt from 'jsonwebtoken';
 
 // Helper: create audit log
@@ -762,12 +763,12 @@ export const getPublicEvents = async (req, res) => {
 
     // Text Search
     if (search && search.trim()) {
-      const trimmedSearch = search.trim();
+      const escapedSearch = escapeRegex(search.trim());
       query.$or = [
-        { title: { $regex: trimmedSearch, $options: 'i' } },
-        { shortDescription: { $regex: trimmedSearch, $options: 'i' } },
-        { detailedDescription: { $regex: trimmedSearch, $options: 'i' } },
-        { venue: { $regex: trimmedSearch, $options: 'i' } },
+        { title: { $regex: escapedSearch, $options: 'i' } },
+        { shortDescription: { $regex: escapedSearch, $options: 'i' } },
+        { detailedDescription: { $regex: escapedSearch, $options: 'i' } },
+        { venue: { $regex: escapedSearch, $options: 'i' } },
       ];
     }
 
@@ -944,10 +945,11 @@ export const getOrganizerEvents = async (req, res) => {
     }
 
     if (search) {
+      const escapedSearch = escapeRegex(search.trim());
       query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { shortDescription: { $regex: search, $options: 'i' } },
-        { venue: { $regex: search, $options: 'i' } },
+        { title: { $regex: escapedSearch, $options: 'i' } },
+        { shortDescription: { $regex: escapedSearch, $options: 'i' } },
+        { venue: { $regex: escapedSearch, $options: 'i' } },
       ];
     }
 
@@ -992,10 +994,11 @@ export const getAdminEvents = async (req, res) => {
     }
 
     if (search) {
+      const escapedSearch = escapeRegex(search.trim());
       query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { shortDescription: { $regex: search, $options: 'i' } },
-        { venue: { $regex: search, $options: 'i' } },
+        { title: { $regex: escapedSearch, $options: 'i' } },
+        { shortDescription: { $regex: escapedSearch, $options: 'i' } },
+        { venue: { $regex: escapedSearch, $options: 'i' } },
       ];
     }
 
