@@ -6,6 +6,7 @@ import Registration from '../models/Registration.js';
 import { promoteNextInLine, notifyWaitlistPromotion } from '../services/waitlistService.js';
 import { validateEventPayload } from '../utils/eventValidation.js';
 import { escapeRegex } from '../utils/regex.js';
+import { generateEventIcs } from '../utils/icsGenerator.js';
 import jwt from 'jsonwebtoken';
 
 // Helper: create audit log
@@ -1584,6 +1585,28 @@ export const getMyRegistrations = async (req, res) => {
       count: registrations.length,
       data: registrations,
     });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 21. Export Event as iCalendar (.ics)
+export const exportEventIcs = async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.id);
+    if (!event || !['published', 'approved', 'completed'].includes(event.status)) {
+      return res.status(404).json({ success: false, message: 'Event not found' });
+    }
+
+    const icsContent = generateEventIcs(event);
+    const safeSlug = String(event.title || 'event')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeSlug || 'event'}.ics"`);
+    res.send(icsContent);
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

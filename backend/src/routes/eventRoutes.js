@@ -22,6 +22,7 @@ import {
   promoteWaitlistRegistration,
   getEventCategories,
   getMyRegistrations,
+  exportEventIcs,
 } from '../controllers/eventController.js';
 import { protect, authorize, validateObjectId } from '../middleware/auth.js';
 
@@ -53,6 +54,7 @@ router.get('/:id/audit-logs', protect, validateObjectId(), getEventAuditLogs);
 
 // Registration & Live Count routes
 router.get('/:id/registration-status', validateObjectId(), getEventRegistrationStatus);
+router.get('/:id/ics', validateObjectId(), exportEventIcs);
 router.get('/:id/waitlist', protect, authorize('organizer', 'admin'), validateObjectId(), getEventWaitlist);
 router.patch(
   '/:id/waitlist/:registrationId/promote',
