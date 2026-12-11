@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import apiClient, { getEventWaitlist, promoteWaitlistUser } from '../api/apiClient';
+import apiClient, {
+  getEventWaitlist,
+  promoteWaitlistUser,
+  getEventAttendees,
+  exportEventAttendeesCsv,
+} from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/common/StatusBadge';
 import ConfirmationModal from '../components/common/ConfirmationModal';
@@ -23,6 +28,7 @@ import {
   UserCheck,
   Clock,
   X,
+  Download,
 } from 'lucide-react';
 
 const OrganizerDashboard = () => {
@@ -49,6 +55,7 @@ const OrganizerDashboard = () => {
   const [rosterEvent, setRosterEvent] = useState(null);
   const [rosterTab, setRosterTab] = useState('waitlist');
   const [waitlistQueue, setWaitlistQueue] = useState([]);
+  const [confirmedAttendees, setConfirmedAttendees] = useState([]);
   const [waitlistLoading, setWaitlistLoading] = useState(false);
   const [promotingId, setPromotingId] = useState(null);
   const [modalConfig, setModalConfig] = useState({
@@ -98,13 +105,35 @@ const OrganizerDashboard = () => {
     setRosterTab('waitlist');
     setWaitlistLoading(true);
     try {
-      const res = await getEventWaitlist(evt._id);
-      setWaitlistQueue(res.data.data || []);
+      const [waitlistRes, attendeesRes] = await Promise.all([
+        getEventWaitlist(evt._id),
+        getEventAttendees(evt._id),
+      ]);
+      setWaitlistQueue(waitlistRes.data.data || []);
+      setConfirmedAttendees(attendeesRes.data.data || []);
     } catch (err) {
-      showToast(err.message || 'Failed to load waitlist');
+      showToast(err.message || 'Failed to load roster');
       setWaitlistQueue([]);
+      setConfirmedAttendees([]);
     } finally {
       setWaitlistLoading(false);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    if (!rosterEvent) return;
+    try {
+      const res = await exportEventAttendeesCsv(rosterEvent._id);
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `attendees-${rosterEvent._id}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast(err.message || 'Failed to export CSV');
     }
   };
 
@@ -564,14 +593,55 @@ const OrganizerDashboard = () => {
 
             <div className="p-5 overflow-y-auto flex-1">
               {rosterTab === 'confirmed' ? (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
-                  <p className="font-semibold text-slate-800">
-                    Confirmed Capacity: {rosterEvent.confirmedCount ?? rosterEvent.currentRegistrations ?? 0} / {rosterEvent.maxCapacity}
-                  </p>
-                  <p>
-                    Waitlist Status: {rosterEvent.waitlistEnabled !== false ? 'Enabled' : 'Disabled'}
-                    {rosterEvent.waitlistCapacity ? ` (Max ${rosterEvent.waitlistCapacity})` : ''}
-                  </p>
+                <div className="space-y-3">
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs">
+                    <div>
+                      <p className="font-semibold text-slate-800">
+                        Confirmed Capacity: {rosterEvent.confirmedCount ?? rosterEvent.currentRegistrations ?? 0} / {rosterEvent.maxCapacity}
+                      </p>
+                      <p className="text-slate-500">
+                        Waitlist: {rosterEvent.waitlistEnabled !== false ? 'Enabled' : 'Disabled'}
+                        {rosterEvent.waitlistCapacity ? ` (Max ${rosterEvent.waitlistCapacity})` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleExportCsv}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-1.5 transition shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Export CSV</span>
+                    </button>
+                  </div>
+
+                  {waitlistLoading ? (
+                    <div className="py-8 text-center text-xs text-slate-500">Loading attendees...</div>
+                  ) : confirmedAttendees.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-500">No confirmed attendees yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                      {confirmedAttendees.map((reg) => {
+                        const person = reg.participant || reg.leader;
+                        return (
+                          <div key={reg._id} className="p-3 flex items-center justify-between gap-3 bg-white">
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-900 truncate">
+                                {reg.registrationType === 'team' && reg.team?.name
+                                  ? `${reg.team.name} (${person?.name || 'Team'})`
+                                  : person?.name || 'Student'}
+                              </p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {person?.email} {person?.department ? `• ${person.department}` : ''}
+                              </p>
+                            </div>
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase shrink-0">
+                              Confirmed
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               ) : waitlistLoading ? (
                 <div className="py-10 text-center text-xs text-slate-500">Loading waitlist queue...</div>
