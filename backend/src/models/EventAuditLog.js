@@ -35,5 +35,7 @@ const eventAuditLogSchema = new mongoose.Schema(
   }
 );
 
+eventAuditLogSchema.index({ event: 1, createdAt: -1 });
+
 const EventAuditLog = mongoose.model('EventAuditLog', eventAuditLogSchema);
 export default EventAuditLog;
