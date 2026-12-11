@@ -56,6 +56,12 @@ const CalendarPage = () => {
     setSelectedDateString('');
   };
 
+  const handleToday = () => {
+    setCurrentDate(new Date());
+    setSelectedDayEvents([]);
+    setSelectedDateString('');
+  };
+
   const monthName = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
 
   // Calendar calculations
@@ -92,12 +98,19 @@ const CalendarPage = () => {
               <span>Campus Event Calendar</span>
             </h1>
             <p className="text-sm text-slate-500">
-              Interactive monthly schedule of upcoming campus workshops, talks, and competitions.
+              Interactive monthly schedule ({events.length} published {events.length === 1 ? 'event' : 'events'} this month).
             </p>
           </div>
 
           {/* Month Switcher Controls */}
           <div className="flex items-center gap-3 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={handleToday}
+              className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition"
+            >
+              Today
+            </button>
             <button
               onClick={handlePrevMonth}
               className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
