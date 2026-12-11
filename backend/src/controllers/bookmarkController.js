@@ -11,11 +11,20 @@ export const addBookmark = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Event not found' });
     }
 
-    const bookmark = await Bookmark.findOneAndUpdate(
-      { user: req.user._id, event: eventId },
-      { user: req.user._id, event: eventId },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
+    let bookmark;
+    try {
+      bookmark = await Bookmark.findOneAndUpdate(
+        { user: req.user._id, event: eventId },
+        { user: req.user._id, event: eventId },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+    } catch (err) {
+      if (err.code === 11000) {
+        bookmark = await Bookmark.findOne({ user: req.user._id, event: eventId });
+      } else {
+        throw err;
+      }
+    }
 
     res.status(201).json({
       success: true,
