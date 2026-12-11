@@ -4,6 +4,7 @@ import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import EventCard from '../components/common/EventCard';
 import EventCardSkeleton from '../components/common/EventCardSkeleton';
+import EmptyState from '../components/common/EmptyState';
 import EventDetailModal from '../components/common/EventDetailModal';
 import AdminNavTabs from '../components/common/AdminNavTabs';
 import { Bookmark, Compass, RefreshCw } from 'lucide-react';
@@ -74,20 +75,15 @@ const BookmarksPage = () => {
             ))}
           </div>
         ) : bookmarkedEvents.length === 0 ? (
-          <div className="py-20 text-center rounded-2xl bg-white border border-slate-200 p-8 space-y-3">
-            <Bookmark className="w-12 h-12 text-slate-300 mx-auto" />
-            <h3 className="text-lg font-bold text-slate-800">No bookmarked events yet</h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Save events you are interested in attending by clicking the bookmark button on any event card.
-            </p>
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition mt-2"
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span>Browse Campus Events</span>
-            </Link>
-          </div>
+          <EmptyState
+            icon={Bookmark}
+            title="No bookmarked events yet"
+            description="Save events you are interested in attending by clicking the bookmark button on any event card."
+            actionLabel="Browse Campus Events"
+            onAction={() => {
+              window.location.href = '/';
+            }}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {bookmarkedEvents.map((evt) => (
