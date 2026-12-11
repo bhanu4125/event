@@ -76,5 +76,16 @@ export const validateEventPayload = (payload = {}) => {
     errors.push('Contact email must be a valid email address');
   }
 
+  if (payload.posterUrl !== undefined && String(payload.posterUrl).trim() !== '') {
+    try {
+      const parsed = new URL(String(payload.posterUrl).trim());
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        errors.push('Poster URL must use http or https protocol');
+      }
+    } catch {
+      errors.push('Poster URL must be a valid URL');
+    }
+  }
+
   return errors;
 };
