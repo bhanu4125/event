@@ -1162,6 +1162,14 @@ export const registerForEvent = async (req, res) => {
       });
     }
 
+    // Registration window start check
+    if (event.registrationStartDate && new Date(event.registrationStartDate) > new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Registration for this event has not opened yet.',
+      });
+    }
+
     // Deadline check with end-of-day handling for date-only pickers
     if (event.registrationDeadline) {
       const deadline = new Date(event.registrationDeadline);
