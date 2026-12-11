@@ -3,7 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import EventCard from '../components/common/EventCard';
+import EventCardSkeleton from '../components/common/EventCardSkeleton';
 import EventDetailModal from '../components/common/EventDetailModal';
+import useDebounce from '../hooks/useDebounce';
 import {
   Search,
   Calendar,
@@ -59,8 +61,10 @@ const PublicEventsPage = () => {
   const [availableSeatsOnly, setAvailableSeatsOnly] = useState(false);
   const [sortBy, setSortBy] = useState('date_asc');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(9);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const debouncedSearch = useDebounce(search, 250);
 
   const [showFiltersDrawer, setShowFiltersDrawer] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -86,10 +90,10 @@ const PublicEventsPage = () => {
       if (isPaidFilter !== 'All') queryParams.append('isPaid', isPaidFilter);
       if (registrationOpenOnly) queryParams.append('registrationOpenOnly', 'true');
       if (availableSeatsOnly) queryParams.append('availableSeatsOnly', 'true');
-      if (search.trim()) queryParams.append('search', search.trim());
+      if (debouncedSearch.trim()) queryParams.append('search', debouncedSearch.trim());
       queryParams.append('sortBy', sortBy);
       queryParams.append('page', page);
-      queryParams.append('limit', 9);
+      queryParams.append('limit', pageSize);
 
       const res = await apiClient.get(`/events/public?${queryParams.toString()}`);
       setEvents(res.data.data || []);
@@ -128,14 +132,11 @@ const PublicEventsPage = () => {
     openEventFromQuery();
   }, [searchParams]);
 
-  // Debounced search & filter refresh
+  // Search & filter refresh
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchEvents();
-    }, 200);
-    return () => clearTimeout(timer);
+    fetchEvents();
   }, [
-    search,
+    debouncedSearch,
     selectedCategory,
     selectedDepartment,
     selectedEventType,
@@ -144,6 +145,7 @@ const PublicEventsPage = () => {
     availableSeatsOnly,
     sortBy,
     page,
+    pageSize,
   ]);
 
   const handleClearFilters = () => {
@@ -371,28 +373,42 @@ const PublicEventsPage = () => {
 
       {/* Main Events Grid */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
-        <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
             Showing <strong className="text-slate-800">{events.length}</strong> of{' '}
             <strong className="text-slate-800">{totalCount}</strong> published events
           </span>
-          {activeFiltersCount > 0 && (
-            <button
-              onClick={handleClearFilters}
-              className="text-indigo-600 font-semibold hover:underline"
-            >
-              Reset Filters
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-1.5">
+              <span>Per page:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value={9}>9</option>
+                <option value={18}>18</option>
+                <option value={27}>27</option>
+              </select>
+            </label>
+            {activeFiltersCount > 0 && (
+              <button
+                onClick={handleClearFilters}
+                className="text-indigo-600 font-semibold hover:underline"
+              >
+                Reset Filters
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div
-                key={i}
-                className="h-96 rounded-2xl bg-white border border-slate-200 animate-pulse"
-              />
+              <EventCardSkeleton key={i} />
             ))}
           </div>
         ) : events.length === 0 ? (
