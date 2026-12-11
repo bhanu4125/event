@@ -59,4 +59,18 @@ export const getEventWaitlist = (eventId) =>
 export const promoteWaitlistUser = (eventId, registrationId) =>
   apiClient.patch(`/events/${eventId}/waitlist/${registrationId}/promote`);
 
+export const getMyRegistrations = () => apiClient.get('/events/my-registrations');
+
+export const getEventAttendees = (eventId) =>
+  apiClient.get(`/events/${eventId}/attendees`);
+
+export const exportEventAttendeesCsv = (eventId) =>
+  apiClient.get(`/events/${eventId}/attendees/export`, { responseType: 'blob' });
+
+export const getEventCategories = () => apiClient.get('/events/categories');
+
+export const deleteNotification = (id) => apiClient.delete(`/notifications/${id}`);
+
+export const changePassword = (payload) => apiClient.patch('/auth/password', payload);
+
 export default apiClient;
