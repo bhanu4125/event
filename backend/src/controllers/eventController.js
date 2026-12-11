@@ -215,6 +215,17 @@ export const updateEvent = async (req, res) => {
       });
     }
 
+    if (req.body.maxCapacity !== undefined) {
+      const requestedCap = Number(req.body.maxCapacity);
+      const currentConfirmed = event.confirmedCount ?? event.currentRegistrations ?? 0;
+      if (Number.isFinite(requestedCap) && requestedCap < currentConfirmed) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot reduce capacity below current confirmed registrations (${currentConfirmed}).`,
+        });
+      }
+    }
+
     const previousStatus = event.status;
     const oldCapacity = event.maxCapacity;
     const allowedUpdates = [
@@ -780,7 +791,7 @@ export const getPublicEvents = async (req, res) => {
     else if (sortBy === 'capacity') sortOptions = { maxCapacity: -1 };
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.max(1, parseInt(limit, 10) || 9);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 9));
     const skip = (pageNum - 1) * limitNum;
 
     const total = await Event.countDocuments(query);
