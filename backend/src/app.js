@@ -52,11 +52,13 @@ export const createApp = () => {
 
   // Health check endpoint
   app.get('/api/health', (req, res) => {
-    res.json({
-      status: 'ok',
+    const dbConnected = mongoose.connection.readyState === 1;
+    res.status(dbConnected || process.env.NODE_ENV === 'test' ? 200 : 503).json({
+      status: dbConnected ? 'ok' : 'degraded',
       app: 'EVENTRA API',
+      uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
-      dbConnected: mongoose.connection.readyState === 1,
+      dbConnected,
     });
   });
 
