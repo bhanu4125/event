@@ -8,6 +8,18 @@ import { validateEventPayload } from '../utils/eventValidation.js';
 import { escapeRegex } from '../utils/regex.js';
 import { generateEventIcs } from '../utils/icsGenerator.js';
 import { verifyAuthToken } from '../utils/jwt.js';
+
+const extractOptionalUserId = (req) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer')) return null;
+  try {
+    const token = authHeader.split(' ')[1];
+    const decoded = verifyAuthToken(token);
+    return decoded.id || null;
+  } catch {
+    return null;
+  }
+};
 import jwt from 'jsonwebtoken';
 
 // Helper: create audit log
@@ -1052,12 +1064,11 @@ export const getEventById = async (req, res) => {
     // Permission Check:
     // Extract user from token if Authorization header is present
     let currentUser = req.user;
-    if (!currentUser && req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-      try {
-        const token = req.headers.authorization.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'eventra_super_secret_jwt_key_2026_xyz');
-        currentUser = await User.findById(decoded.id);
-      } catch (e) {}
+    if (!currentUser) {
+      const userId = extractOptionalUserId(req);
+      if (userId) {
+        currentUser = await User.findById(userId);
+      }
     }
 
     const isOwner = currentUser && event.organizer && event.organizer._id.toString() === currentUser._id.toString();
@@ -1393,14 +1404,7 @@ export const getEventRegistrationStatus = async (req, res) => {
     let userRegistration = null;
 
     // Check optional token if provided
-    let userId = null;
-    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-      try {
-        const token = req.headers.authorization.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'eventra_super_secret_jwt_key_2026_xyz');
-        userId = decoded.id;
-      } catch (e) {}
-    }
+    const userId = extractOptionalUserId(req);
 
     if (userId) {
       userRegistration = await Registration.findOne({
