@@ -4,6 +4,7 @@ import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import EventCard from '../components/common/EventCard';
 import EventCardSkeleton from '../components/common/EventCardSkeleton';
+import EmptyState from '../components/common/EmptyState';
 import EventDetailModal from '../components/common/EventDetailModal';
 import {
   Sparkles,
@@ -167,19 +168,13 @@ const RecommendedEventsPage = () => {
             ))}
           </div>
         ) : recommendedEvents.length === 0 ? (
-          <div className="py-20 text-center rounded-2xl bg-white border border-slate-200 p-8 space-y-3">
-            <Sparkles className="w-12 h-12 text-slate-300 mx-auto" />
-            <h3 className="text-lg font-bold text-slate-800">No matching recommendations found</h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Try selecting more campus interests to expand your personalized event stream.
-            </p>
-            <button
-              onClick={() => setShowInterestsModal(true)}
-              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
-            >
-              Set Interests
-            </button>
-          </div>
+          <EmptyState
+            icon={Sparkles}
+            title="No matching recommendations found"
+            description="Try selecting more campus interests to expand your personalized event stream."
+            actionLabel="Set Interests"
+            onAction={() => setShowInterestsModal(true)}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {recommendedEvents.map((evt) => (
