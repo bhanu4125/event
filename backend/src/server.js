@@ -70,6 +70,25 @@ app.use((req, res) => {
 
 // Global Error Handler
 app.use((err, req, res, next) => {
+  if (err.name === 'ValidationError') {
+    const messages = Object.values(err.errors || {}).map((e) => e.message);
+    return res.status(400).json({
+      success: false,
+      message: messages.join('; ') || 'Validation failed',
+    });
+  }
+  if (err.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      message: `Invalid value for ${err.path || 'parameter'}`,
+    });
+  }
+  if (err.code === 11000) {
+    return res.status(409).json({
+      success: false,
+      message: 'Duplicate resource conflict',
+    });
+  }
   console.error('Unhandled Server Error:', err);
   res.status(err.status || 500).json({
     success: false,
