@@ -1546,3 +1546,46 @@ export const promoteWaitlistRegistration = async (req, res) => {
   }
 };
 
+// 19. Get Event Categories with Live Published Counts
+export const getEventCategories = async (req, res) => {
+  try {
+    const counts = await Event.aggregate([
+      { $match: { status: 'published' } },
+      { $group: { _id: '$category', count: { $sum: 1 } } },
+    ]);
+
+    const countMap = new Map(counts.map((c) => [c._id, c.count]));
+    const categories = EVENT_CATEGORIES.map((name) => ({
+      name,
+      count: countMap.get(name) || 0,
+    }));
+
+    res.json({
+      success: true,
+      data: categories,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 20. Get Authenticated User's Registrations
+export const getMyRegistrations = async (req, res) => {
+  try {
+    const registrations = await Registration.find({
+      $or: [{ participant: req.user._id }, { 'teamMembers.user': req.user._id }],
+    })
+      .populate('event', 'title category eventDate startTime endTime venue posterUrl status maxCapacity confirmedCount')
+      .populate('team', 'name')
+      .sort({ updatedAt: -1 });
+
+    res.json({
+      success: true,
+      count: registrations.length,
+      data: registrations,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
