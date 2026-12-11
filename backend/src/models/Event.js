@@ -197,5 +197,8 @@ const eventSchema = new mongoose.Schema(
   }
 );
 
+eventSchema.index({ status: 1, eventDate: 1 });
+eventSchema.index({ organizer: 1, status: 1 });
+
 const Event = mongoose.model('Event', eventSchema);
 export default Event;
