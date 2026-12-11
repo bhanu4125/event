@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
+import { isValidEmail, isValidHttpUrl, validateDateOrder } from '../utils/validation';
 import {
   ArrowLeft,
   Calendar,
@@ -219,8 +220,30 @@ const EventFormPage = () => {
     if (!formData.endTime) newErrors.endTime = 'End time is required';
     if (!formData.registrationDeadline) newErrors.registrationDeadline = 'Registration deadline is required';
     if (!formData.contactInfo.name.trim()) newErrors['contact.name'] = 'Contact name is required';
-    if (!formData.contactInfo.email.trim()) newErrors['contact.email'] = 'Contact email is required';
+    if (!formData.contactInfo.email.trim()) {
+      newErrors['contact.email'] = 'Contact email is required';
+    } else if (!isValidEmail(formData.contactInfo.email)) {
+      newErrors['contact.email'] = 'Please enter a valid contact email';
+    }
     if (!formData.contactInfo.phone.trim()) newErrors['contact.phone'] = 'Contact phone is required';
+
+    if (!isValidHttpUrl(formData.posterUrl)) {
+      newErrors.posterUrl = 'Poster URL must start with http:// or https://';
+    }
+
+    const deadlineOrderErr = validateDateOrder(
+      formData.registrationStartDate,
+      formData.registrationDeadline,
+      'Registration deadline'
+    );
+    if (deadlineOrderErr) newErrors.registrationDeadline = deadlineOrderErr;
+
+    const eventOrderErr = validateDateOrder(
+      formData.registrationDeadline,
+      formData.eventDate,
+      'Event date'
+    );
+    if (eventOrderErr) newErrors.eventDate = eventOrderErr;
 
     if (formData.eventType === 'Team' && Number(formData.maxTeamSize) < Number(formData.minTeamSize)) {
       newErrors.maxTeamSize = 'Max team size cannot be smaller than min team size';
