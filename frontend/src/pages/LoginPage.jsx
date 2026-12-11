@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { isValidEmail, validatePasswordStrength } from '../utils/validation';
 import {
   GraduationCap,
   Sparkles,
@@ -127,6 +128,12 @@ const LoginPage = () => {
     e.preventDefault();
     setErrorMessage('');
     setErrorCode('');
+
+    if (!isValidEmail(email)) {
+      setErrorMessage('Please enter a valid email address.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -151,6 +158,18 @@ const LoginPage = () => {
     e.preventDefault();
     setErrorMessage('');
     setErrorCode('');
+
+    if (!isValidEmail(regEmail)) {
+      setErrorMessage('Please enter a valid email address.');
+      return;
+    }
+
+    const pwdError = validatePasswordStrength(regPassword);
+    if (pwdError) {
+      setErrorMessage(pwdError);
+      return;
+    }
+
     setLoading(true);
 
     try {
