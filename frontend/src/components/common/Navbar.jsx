@@ -11,6 +11,7 @@ import {
   Bell,
   CheckCheck,
   Bookmark,
+  Ticket,
   Users,
   Compass,
   LogIn,
@@ -470,6 +471,16 @@ const Navbar = () => {
                     </div>
 
                     <div className="p-2 space-y-1 text-xs font-semibold text-slate-700">
+                      {!isAdmin && (
+                        <Link
+                          to="/my-registrations"
+                          onClick={() => setShowUserMenu(false)}
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-indigo-50 hover:text-indigo-700 transition"
+                        >
+                          <Ticket className="w-4 h-4 text-indigo-600" />
+                          <span>My Registrations</span>
+                        </Link>
+                      )}
                       {isOrganizer && (
                         <Link
                           to="/organizer"
@@ -620,6 +631,15 @@ const Navbar = () => {
           >
             Saved Events
           </Link>
+          {isAuthenticated && !isAdmin && (
+            <Link
+              to="/my-registrations"
+              onClick={() => setShowMobileMenu(false)}
+              className="block px-3 py-2 rounded-lg hover:bg-slate-100"
+            >
+              My Registrations
+            </Link>
+          )}
           {!isAdmin && (
             <Link
               to="/teams"
