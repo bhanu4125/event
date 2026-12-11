@@ -1,11 +1,13 @@
 import express from 'express';
 import { register, login, getMe, demoLogin, getMyInterests, updateMyInterests, searchStudents } from '../controllers/authController.js';
 import { protect } from '../middleware/auth.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
 
 const router = express.Router();
+const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
 
-router.post('/register', register);
-router.post('/login', login);
+router.post('/register', authLimiter, register);
+router.post('/login', authLimiter, login);
 router.post('/demo-login', demoLogin);
 router.get('/me', protect, getMe);
 router.get('/interests', protect, getMyInterests);
