@@ -18,6 +18,9 @@ import {
   ChevronDown,
   GraduationCap,
   ExternalLink,
+  Menu,
+  X,
+  Trash2,
 } from 'lucide-react';
 
 const Navbar = () => {
@@ -30,6 +33,7 @@ const Navbar = () => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPortalMenu, setShowPortalMenu] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [pendingReviewCount, setPendingReviewCount] = useState(0);
 
   const notifRef = useRef(null);
@@ -100,6 +104,20 @@ const Navbar = () => {
       await apiClient.patch('/notifications/mark-all-read');
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
+    } catch (err) {}
+  };
+
+  const handleDeleteNotification = async (e, id) => {
+    e.stopPropagation();
+    try {
+      await apiClient.delete(`/notifications/${id}`);
+      setNotifications((prev) => {
+        const target = prev.find((n) => n._id === id);
+        if (target && !target.isRead) {
+          setUnreadCount((c) => Math.max(0, c - 1));
+        }
+        return prev.filter((n) => n._id !== id);
+      });
     } catch (err) {}
   };
 
@@ -373,11 +391,21 @@ const Navbar = () => {
                               <div className="flex-1 space-y-0.5">
                                 <div className="flex items-center justify-between gap-2">
                                   <p className="text-xs font-semibold text-slate-900">{n.title}</p>
-                                  {isPromotion && (
-                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase shrink-0">
-                                      Promoted
-                                    </span>
-                                  )}
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {isPromotion && (
+                                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
+                                        Promoted
+                                      </span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleDeleteNotification(e, n._id)}
+                                      aria-label="Delete notification"
+                                      className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
                                 </div>
                                 <p className="text-xs text-slate-600 leading-snug">{n.message}</p>
                                 <div className="flex items-center justify-between pt-0.5">
@@ -553,8 +581,74 @@ const Navbar = () => {
               </Link>
             </div>
           )}
+
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowMobileMenu((prev) => !prev)}
+            aria-label={showMobileMenu ? 'Close navigation menu' : 'Open navigation menu'}
+            className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition"
+          >
+            {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      {showMobileMenu && (
+        <nav className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1 text-sm font-semibold text-slate-700">
+          {!isAdmin && (
+            <Link
+              to="/"
+              onClick={() => setShowMobileMenu(false)}
+              className="block px-3 py-2 rounded-lg hover:bg-slate-100"
+            >
+              Discover Events
+            </Link>
+          )}
+          <Link
+            to="/calendar"
+            onClick={() => setShowMobileMenu(false)}
+            className="block px-3 py-2 rounded-lg hover:bg-slate-100"
+          >
+            Calendar
+          </Link>
+          <Link
+            to="/bookmarks"
+            onClick={() => setShowMobileMenu(false)}
+            className="block px-3 py-2 rounded-lg hover:bg-slate-100"
+          >
+            Saved Events
+          </Link>
+          {!isAdmin && (
+            <Link
+              to="/teams"
+              onClick={() => setShowMobileMenu(false)}
+              className="block px-3 py-2 rounded-lg hover:bg-slate-100"
+            >
+              Team Finder
+            </Link>
+          )}
+          {isOrganizer && (
+            <Link
+              to="/organizer"
+              onClick={() => setShowMobileMenu(false)}
+              className="block px-3 py-2 rounded-lg hover:bg-emerald-50 text-emerald-700"
+            >
+              Organizer Studio
+            </Link>
+          )}
+          {isAdmin && (
+            <Link
+              to="/admin/approvals"
+              onClick={() => setShowMobileMenu(false)}
+              className="block px-3 py-2 rounded-lg hover:bg-purple-50 text-purple-700"
+            >
+              Admin Approvals
+            </Link>
+          )}
+        </nav>
+      )}
     </header>
   );
 };
