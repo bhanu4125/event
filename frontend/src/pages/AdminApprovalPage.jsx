@@ -165,13 +165,11 @@ const AdminApprovalPage = () => {
 
   return (
     <div className="min-h-screen pb-20 bg-[#F8FAFC]">
-      {/* Toast Alert */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 p-4 rounded-xl bg-emerald-600 text-white shadow-xl flex items-center gap-2.5 text-xs font-semibold animate-in slide-in-from-bottom duration-200">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <Toast
+        message={toastMessage}
+        type="success"
+        onClose={() => setToastMessage('')}
+      />
 
       {/* Header */}
       <section className="bg-white border-b border-slate-200 py-8 px-4 sm:px-6 lg:px-8">
