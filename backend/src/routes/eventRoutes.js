@@ -20,6 +20,8 @@ import {
   getEventRegistrationStatus,
   getEventWaitlist,
   promoteWaitlistRegistration,
+  getEventCategories,
+  getMyRegistrations,
 } from '../controllers/eventController.js';
 import { protect, authorize, validateObjectId } from '../middleware/auth.js';
 
@@ -27,8 +29,10 @@ const router = express.Router();
 
 // Public discovery routes
 router.get('/public', getPublicEvents);
+router.get('/categories', getEventCategories);
 router.get('/recommended', getRecommendedEvents);
 router.get('/calendar', getEventsCalendar);
+router.get('/my-registrations', protect, getMyRegistrations);
 
 // Organizer routes
 router.get('/organizer/my-events', protect, authorize('organizer', 'admin'), getOrganizerEvents);
