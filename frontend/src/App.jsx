@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/common/Navbar';
+import ErrorBoundary from './components/common/ErrorBoundary';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import PublicEventsPage from './pages/PublicEventsPage';
@@ -23,7 +24,8 @@ function App() {
         <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-indigo-600 selection:text-white">
           <Navbar />
           <div className="flex-1">
-            <Routes>
+            <ErrorBoundary>
+              <Routes>
               {/* Authentication & Role Portals */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/login/:portalRole" element={<LoginPage />} />
@@ -115,7 +117,8 @@ function App() {
 
               {/* Catch-all redirect */}
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+              </Routes>
+            </ErrorBoundary>
           </div>
 
           {/* Minimal Light Footer */}
