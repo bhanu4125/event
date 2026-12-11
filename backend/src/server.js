@@ -11,18 +11,36 @@ if (MONGO_URI.includes('mongodb+srv://') && !MONGO_URI.split('?')[0].includes('.
   MONGO_URI = MONGO_URI.replace('.net', '.net/eventra');
 }
 
+let server;
+
 // Connect Database & Start Server
 mongoose
   .connect(MONGO_URI)
   .then(() => {
     console.log(' Connected to MongoDB at', MONGO_URI);
-    app.listen(PORT, () => {
+    server = app.listen(PORT, () => {
       console.log(`🚀 EVENTRA Backend running on http://localhost:${PORT}`);
     });
   })
   .catch((err) => {
     console.error('❌ MongoDB Connection Error:', err.message);
-    app.listen(PORT, () => {
+    server = app.listen(PORT, () => {
       console.log(`⚠️ EVENTRA Backend running in degraded mode on http://localhost:${PORT}`);
     });
   });
+
+const shutdown = async (signal) => {
+  console.log(`\nReceived ${signal}. Shutting down gracefully...`);
+  if (server) {
+    server.close(async () => {
+      await mongoose.connection.close();
+      process.exit(0);
+    });
+  } else {
+    await mongoose.connection.close();
+    process.exit(0);
+  }
+};
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
