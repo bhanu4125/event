@@ -40,8 +40,8 @@ export const createTeam = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Team name is required' });
     }
 
-    if (!eventId) {
-      return res.status(400).json({ success: false, message: 'Event ID is required' });
+    if (!eventId || !mongoose.Types.ObjectId.isValid(eventId)) {
+      return res.status(400).json({ success: false, message: 'A valid Event ID is required' });
     }
 
     const event = await Event.findById(eventId);

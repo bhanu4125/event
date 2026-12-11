@@ -37,7 +37,7 @@ router.patch('/join-requests/:id', validateObjectId(), respondJoinRequest);
 router.get('/:id', validateObjectId(), getTeamById);
 router.patch('/:id', validateObjectId(), updateTeam);
 router.post('/:id/leave', validateObjectId(), leaveTeam);
-router.delete('/:id/members/:memberUserId', validateObjectId(), removeMember);
+router.delete('/:id/members/:memberUserId', validateObjectId('id'), validateObjectId('memberUserId'), removeMember);
 router.patch('/:id/transfer-leadership', validateObjectId(), transferLeadership);
 router.post('/:id/invitations', validateObjectId(), sendInvitation);
 router.post('/:id/join-requests', validateObjectId(), sendJoinRequest);
