@@ -8,6 +8,7 @@ import LoginPage from './pages/LoginPage';
 import PublicEventsPage from './pages/PublicEventsPage';
 import RecommendedEventsPage from './pages/RecommendedEventsPage';
 import BookmarksPage from './pages/BookmarksPage';
+import MyRegistrationsPage from './pages/MyRegistrationsPage';
 import CalendarPage from './pages/CalendarPage';
 import TeamFinderPage from './pages/TeamFinderPage';
 import MyTeamsPage from './pages/MyTeamsPage';
@@ -48,6 +49,14 @@ function App() {
                 element={
                   <ProtectedRoute allowedRoles={['student', 'organizer', 'admin']} portal="student">
                     <BookmarksPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/my-registrations"
+                element={
+                  <ProtectedRoute allowedRoles={['student', 'organizer', 'admin']} portal="student">
+                    <MyRegistrationsPage />
                   </ProtectedRoute>
                 }
               />
