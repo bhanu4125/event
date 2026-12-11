@@ -5,6 +5,8 @@ import StatusBadge from '../components/common/StatusBadge';
 import ConfirmationModal from '../components/common/ConfirmationModal';
 import EventDetailModal from '../components/common/EventDetailModal';
 import AdminNavTabs from '../components/common/AdminNavTabs';
+import Toast from '../components/common/Toast';
+import useDebounce from '../hooks/useDebounce';
 import {
   ShieldAlert,
   CheckCircle2,
@@ -34,6 +36,7 @@ const AdminApprovalPage = () => {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('pending_approval');
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm, 250);
   const [toastMessage, setToastMessage] = useState('');
 
   // Modals
@@ -56,7 +59,7 @@ const AdminApprovalPage = () => {
       setLoading(true);
       const queryParams = new URLSearchParams();
       if (statusFilter !== 'All') queryParams.append('status', statusFilter);
-      if (searchTerm.trim()) queryParams.append('search', searchTerm.trim());
+      if (debouncedSearchTerm.trim()) queryParams.append('search', debouncedSearchTerm.trim());
 
       const res = await apiClient.get(`/events/admin/all?${queryParams.toString()}`);
       setEvents(res.data.data || []);
@@ -72,7 +75,7 @@ const AdminApprovalPage = () => {
 
   useEffect(() => {
     fetchAdminEvents();
-  }, [statusFilter]);
+  }, [statusFilter, debouncedSearchTerm]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
