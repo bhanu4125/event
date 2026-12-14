@@ -6,6 +6,7 @@ import EventCard from '../components/common/EventCard';
 import EventCardSkeleton from '../components/common/EventCardSkeleton';
 import EmptyState from '../components/common/EmptyState';
 import EventDetailModal from '../components/common/EventDetailModal';
+import PaginationControls from '../components/common/PaginationControls';
 import useDebounce from '../hooks/useDebounce';
 import {
   Search,
@@ -435,27 +436,11 @@ const PublicEventsPage = () => {
         )}
 
         {/* Pagination Controls */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 pt-8">
-            <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1}
-              className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-semibold text-slate-700 px-3">
-              Page {page} of {totalPages}
-            </span>
-            <button
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page === totalPages}
-              className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+        <PaginationControls
+          currentPage={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
       </main>
 
       {/* Detail Modal */}
