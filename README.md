@@ -196,6 +196,7 @@ The database seeder (`npm run seed`) automatically prepares accounts for each po
 - `PATCH  /api/events/:id/waitlist/:registrationId/promote` — Manually promote waitlisted attendee (Organizer / Admin)
 - `GET    /api/events/:id/attendees` — Fetch confirmed attendees roster (Organizer / Admin)
 - `GET    /api/events/:id/attendees/export` — Export confirmed attendees as CSV (Organizer / Admin)
+- `GET    /api/events/admin/analytics` — Platform capacity utilization and waitlist analytics (Admin)
 
 ### Teams (`/api/teams`)
 - `GET    /api/teams` — Discover recruiting teams
