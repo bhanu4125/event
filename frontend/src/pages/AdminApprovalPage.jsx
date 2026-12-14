@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import apiClient from '../api/apiClient';
+import apiClient, { getAdminAnalytics } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/common/StatusBadge';
 import ConfirmationModal from '../components/common/ConfirmationModal';
@@ -35,6 +35,7 @@ const AdminApprovalPage = () => {
   });
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('pending_approval');
+  const [analytics, setAnalytics] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm, 250);
   const [toastMessage, setToastMessage] = useState('');
@@ -61,10 +62,16 @@ const AdminApprovalPage = () => {
       if (statusFilter !== 'All') queryParams.append('status', statusFilter);
       if (debouncedSearchTerm.trim()) queryParams.append('search', debouncedSearchTerm.trim());
 
-      const res = await apiClient.get(`/events/admin/all?${queryParams.toString()}`);
+      const [res, analyticsRes] = await Promise.all([
+        apiClient.get(`/events/admin/all?${queryParams.toString()}`),
+        getAdminAnalytics().catch(() => null),
+      ]);
       setEvents(res.data.data || []);
       if (res.data.stats) {
         setStats(res.data.stats);
+      }
+      if (analyticsRes?.data?.data) {
+        setAnalytics(analyticsRes.data.data);
       }
     } catch (err) {
       console.error('Admin events fetch error:', err);
@@ -199,6 +206,20 @@ const AdminApprovalPage = () => {
 
       {/* Main Body */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
+        {analytics && (
+          <div className="clean-card p-4 flex flex-wrap items-center justify-between gap-4 text-xs bg-indigo-50/50 border-indigo-200">
+            <span className="font-bold text-indigo-950">Platform Capacity Overview</span>
+            <div className="flex flex-wrap items-center gap-4 text-slate-700">
+              <span>
+                Utilization: <strong className="text-indigo-700">{analytics.utilizationRate}%</strong> ({analytics.totalConfirmed}/{analytics.totalCapacity} seats)
+              </span>
+              <span>
+                Waitlisted Demand: <strong className="text-amber-700">{analytics.waitlistedRegistrations}</strong>
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div
