@@ -8,6 +8,7 @@ import { validateEventPayload } from '../utils/eventValidation.js';
 import { escapeRegex } from '../utils/regex.js';
 import { generateEventIcs } from '../utils/icsGenerator.js';
 import { verifyAuthToken } from '../utils/jwt.js';
+import { rankRecommendedEvents } from '../services/recommendationService.js';
 
 const extractOptionalUserId = (req) => {
   const authHeader = req.headers.authorization;
@@ -703,6 +704,41 @@ export const cancelEvent = async (req, res) => {
       });
     }
 
+    // Cancel active registrations and notify affected participants
+    const activeRegistrations = await Registration.find({
+      event: event._id,
+      status: { $in: ['confirmed', 'waitlisted'] },
+    });
+
+    if (activeRegistrations.length > 0) {
+      await Registration.updateMany(
+        { event: event._id, status: { $in: ['confirmed', 'waitlisted'] } },
+        { $set: { status: 'cancelled', cancelledAt: new Date() } }
+      );
+
+      const notifiedUserIds = new Set();
+      for (const reg of activeRegistrations) {
+        if (reg.participant) {
+          notifiedUserIds.add(reg.participant.toString());
+        } else if (reg.teamMembers?.length) {
+          reg.teamMembers.forEach((m) => {
+            if (m.user) notifiedUserIds.add(m.user.toString());
+          });
+        }
+      }
+
+      for (const recipientId of notifiedUserIds) {
+        await notify({
+          recipientId,
+          senderId: req.user._id,
+          title: 'Event Cancelled',
+          message: `Event "${event.title}" has been cancelled. Reason: ${event.cancellationReason}`,
+          type: 'event_cancelled',
+          eventId: event._id,
+        });
+      }
+    }
+
     res.json({
       success: true,
       message: 'Event has been cancelled',
@@ -832,87 +868,16 @@ export const getPublicEvents = async (req, res) => {
 export const getRecommendedEvents = async (req, res) => {
   try {
     const user = req.user || (await User.findOne({ role: 'student' }));
-    const userInterests = user?.interests && user.interests.length > 0
-      ? user.interests
-      : ['Web Development', 'Artificial Intelligence', 'Hackathons'];
-
-    const userDept = user?.department || 'Computer Science';
-    const now = new Date();
-    const fourteenDaysFromNow = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-
-    // Fetch active published events only
     const events = await Event.find({ status: 'published' })
       .populate('organizer', 'name email department')
       .lean();
 
-    const scoredEvents = events.map((event) => {
-      let score = 0;
-      const reasons = [];
-
-      // 1. Category / Keyword Interest Match: +40 points
-      const hasInterestMatch = userInterests.some((interest) => {
-        const lowerInterest = interest.toLowerCase();
-        return (
-          event.category.toLowerCase().includes(lowerInterest) ||
-          event.title.toLowerCase().includes(lowerInterest) ||
-          event.shortDescription.toLowerCase().includes(lowerInterest)
-        );
-      });
-
-      if (hasInterestMatch) {
-        score += 40;
-        reasons.push('Matches your interests');
-      }
-
-      // 2. Registration is Open: +20 points
-      const isRegOpen =
-        new Date(event.registrationStartDate) <= now &&
-        new Date(event.registrationDeadline) >= now;
-      if (isRegOpen) {
-        score += 20;
-        reasons.push('Registration open now');
-      }
-
-      // 3. Seats Available: +15 points
-      if (event.currentRegistrations < event.maxCapacity) {
-        score += 15;
-        reasons.push('Seats available');
-      }
-
-      // 4. Event Date Approaching (within 14 days): +10 points
-      if (new Date(event.eventDate) >= now && new Date(event.eventDate) <= fourteenDaysFromNow) {
-        score += 10;
-        reasons.push('Happening soon');
-      }
-
-      // 5. Department Eligibility Match: +15 points
-      const deptMatch =
-        event.departmentRestrictions.includes('All Departments') ||
-        event.departmentRestrictions.includes(userDept);
-      if (deptMatch) {
-        score += 15;
-        reasons.push('Department eligible');
-      }
-
-      return {
-        ...event,
-        recommendationScore: score,
-        matchReasons: reasons,
-      };
-    });
-
-    // Sort descending by score, tie-breaker: eventDate ascending
-    scoredEvents.sort((a, b) => {
-      if (b.recommendationScore !== a.recommendationScore) {
-        return b.recommendationScore - a.recommendationScore;
-      }
-      return new Date(a.eventDate) - new Date(b.eventDate);
-    });
+    const ranked = rankRecommendedEvents(events, user, 8);
 
     res.json({
       success: true,
-      count: scoredEvents.length,
-      data: scoredEvents.slice(0, 8),
+      count: ranked.length,
+      data: ranked,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -1700,6 +1665,48 @@ export const exportEventAttendeesCsv = async (req, res) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="attendees-${event._id}.csv"`);
     res.send(rows.join('\n'));
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 24. Admin Platform Analytics Summary
+export const getAdminAnalytics = async (req, res) => {
+  try {
+    const [events, registrationStats] = await Promise.all([
+      Event.find({}).select('category status maxCapacity confirmedCount currentRegistrations').lean(),
+      Registration.aggregate([
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const regMap = new Map(registrationStats.map((r) => [r._id, r.count]));
+    const publishedEvents = events.filter((e) => e.status === 'published');
+    const totalCapacity = publishedEvents.reduce((sum, e) => sum + (e.maxCapacity || 0), 0);
+    const totalConfirmed = publishedEvents.reduce(
+      (sum, e) => sum + (e.confirmedCount ?? e.currentRegistrations ?? 0),
+      0
+    );
+
+    const categoryBreakdown = EVENT_CATEGORIES.map((category) => ({
+      category,
+      count: events.filter((e) => e.category === category).length,
+    }));
+
+    res.json({
+      success: true,
+      data: {
+        totalEvents: events.length,
+        publishedEvents: publishedEvents.length,
+        totalCapacity,
+        totalConfirmed,
+        utilizationRate: totalCapacity > 0 ? Math.round((totalConfirmed / totalCapacity) * 100) : 0,
+        waitlistedRegistrations: regMap.get('waitlisted') || 0,
+        confirmedRegistrations: regMap.get('confirmed') || 0,
+        cancelledRegistrations: regMap.get('cancelled') || 0,
+        categoryBreakdown,
+      },
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

@@ -25,6 +25,7 @@ import {
   exportEventIcs,
   getEventAttendees,
   exportEventAttendeesCsv,
+  getAdminAnalytics,
 } from '../controllers/eventController.js';
 import { protect, authorize, validateObjectId } from '../middleware/auth.js';
 
@@ -46,6 +47,7 @@ router.post('/:id/publish', protect, authorize('organizer', 'admin'), validateOb
 
 // Admin routes
 router.get('/admin/all', protect, authorize('admin'), getAdminEvents);
+router.get('/admin/analytics', protect, authorize('admin'), getAdminAnalytics);
 router.post('/:id/approve', protect, authorize('admin'), validateObjectId(), approveEvent);
 router.post('/:id/reject', protect, authorize('admin'), validateObjectId(), rejectEvent);
 router.post('/:id/request-changes', protect, authorize('admin'), validateObjectId(), requestChanges);
