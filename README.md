@@ -151,6 +151,12 @@ cd event
    ```
    Open your browser at `http://localhost:5173`.
 
+4. Run frontend unit tests and production build:
+   ```powershell
+   npm test
+   npm run build
+   ```
+
 ---
 
 ## 🔑 Demo Login Credentials
@@ -229,6 +235,14 @@ The database seeder (`npm run seed`) automatically prepares accounts for each po
    - `JWT_SECRET` = `<secure-random-string>`
    - `CLIENT_URL` = `https://your-netlify-site.netlify.app`
    - `MONGODB_URI` = `mongodb+srv://...`
+
+---
+
+## 🧪 Testing & CI/CD
+
+- **Backend Tests (`backend/`):** `npm test` executes Node.js built-in unit and HTTP integration tests (`node --test tests/*.test.js`).
+- **Frontend Tests (`frontend/`):** `npm test` executes unit tests for validation, date formatting, and calendar export utilities (`node --test tests/*.test.js`).
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Automatically runs backend tests, frontend tests, and `vite build` on every push and pull request targeting `main`.
 
 ---
 
