@@ -1,22 +1,24 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/common/Navbar';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import ProtectedRoute from './components/common/ProtectedRoute';
-import LoginPage from './pages/LoginPage';
-import PublicEventsPage from './pages/PublicEventsPage';
-import RecommendedEventsPage from './pages/RecommendedEventsPage';
-import BookmarksPage from './pages/BookmarksPage';
-import MyRegistrationsPage from './pages/MyRegistrationsPage';
-import CalendarPage from './pages/CalendarPage';
-import TeamFinderPage from './pages/TeamFinderPage';
-import MyTeamsPage from './pages/MyTeamsPage';
-import CreateTeamPage from './pages/CreateTeamPage';
-import TeamManagementPage from './pages/TeamManagementPage';
-import OrganizerDashboard from './pages/OrganizerDashboard';
-import EventFormPage from './pages/EventFormPage';
-import AdminApprovalPage from './pages/AdminApprovalPage';
+
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const PublicEventsPage = lazy(() => import('./pages/PublicEventsPage'));
+const RecommendedEventsPage = lazy(() => import('./pages/RecommendedEventsPage'));
+const BookmarksPage = lazy(() => import('./pages/BookmarksPage'));
+const MyRegistrationsPage = lazy(() => import('./pages/MyRegistrationsPage'));
+const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+const TeamFinderPage = lazy(() => import('./pages/TeamFinderPage'));
+const MyTeamsPage = lazy(() => import('./pages/MyTeamsPage'));
+const CreateTeamPage = lazy(() => import('./pages/CreateTeamPage'));
+const TeamManagementPage = lazy(() => import('./pages/TeamManagementPage'));
+const OrganizerDashboard = lazy(() => import('./pages/OrganizerDashboard'));
+const EventFormPage = lazy(() => import('./pages/EventFormPage'));
+const AdminApprovalPage = lazy(() => import('./pages/AdminApprovalPage'));
+const ProfileSettingsPage = lazy(() => import('./pages/ProfileSettingsPage'));
 
 function App() {
   return (
@@ -26,7 +28,14 @@ function App() {
           <Navbar />
           <div className="flex-1">
             <ErrorBoundary>
-              <Routes>
+              <Suspense
+                fallback={
+                  <div className="min-h-[50vh] flex items-center justify-center text-xs text-slate-500">
+                    Loading view...
+                  </div>
+                }
+              >
+                <Routes>
               {/* Authentication & Role Portals */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/login/:portalRole" element={<LoginPage />} />
@@ -57,6 +66,14 @@ function App() {
                 element={
                   <ProtectedRoute allowedRoles={['student', 'organizer', 'admin']} portal="student">
                     <MyRegistrationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <ProtectedRoute allowedRoles={['student', 'organizer', 'admin']} portal="student">
+                    <ProfileSettingsPage />
                   </ProtectedRoute>
                 }
               />
@@ -126,7 +143,8 @@ function App() {
 
               {/* Catch-all redirect */}
               <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+                </Routes>
+              </Suspense>
             </ErrorBoundary>
           </div>
 
