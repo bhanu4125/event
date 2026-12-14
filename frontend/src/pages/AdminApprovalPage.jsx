@@ -5,6 +5,7 @@ import StatusBadge from '../components/common/StatusBadge';
 import ConfirmationModal from '../components/common/ConfirmationModal';
 import EventDetailModal from '../components/common/EventDetailModal';
 import AdminNavTabs from '../components/common/AdminNavTabs';
+import AdminAnalyticsPanel from '../components/admin/AdminAnalyticsPanel';
 import Toast from '../components/common/Toast';
 import useDebounce from '../hooks/useDebounce';
 import {
@@ -206,19 +207,7 @@ const AdminApprovalPage = () => {
 
       {/* Main Body */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
-        {analytics && (
-          <div className="clean-card p-4 flex flex-wrap items-center justify-between gap-4 text-xs bg-indigo-50/50 border-indigo-200">
-            <span className="font-bold text-indigo-950">Platform Capacity Overview</span>
-            <div className="flex flex-wrap items-center gap-4 text-slate-700">
-              <span>
-                Utilization: <strong className="text-indigo-700">{analytics.utilizationRate}%</strong> ({analytics.totalConfirmed}/{analytics.totalCapacity} seats)
-              </span>
-              <span>
-                Waitlisted Demand: <strong className="text-amber-700">{analytics.waitlistedRegistrations}</strong>
-              </span>
-            </div>
-          </div>
-        )}
+        <AdminAnalyticsPanel analytics={analytics} />
 
         {/* KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
