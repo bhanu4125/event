@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import apiClient from '../../api/apiClient';
+import { formatEventDate } from '../../utils/dateUtils';
+import { formatFee, formatCapacityLabel } from '../../utils/formatters';
 
 const EventCard = ({
   event,
@@ -139,12 +141,7 @@ const EventCard = ({
             <div className="flex items-center gap-2">
               <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
               <span>
-                {new Date(event.eventDate).toLocaleDateString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}{' '}
-                • {event.startTime}
+                {formatEventDate(event.eventDate)} • {event.startTime}
               </span>
             </div>
 
@@ -156,12 +153,10 @@ const EventCard = ({
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-1.5 text-slate-500">
                 <Users className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                <span>
-                  <strong className="text-slate-800">{event.currentRegistrations || 0}</strong> / {event.maxCapacity} seats ({seatsRemaining} left)
-                </span>
+                <span>{formatCapacityLabel(confirmedCount, event.maxCapacity)}</span>
               </div>
               <span className="font-semibold text-emerald-700">
-                {event.isPaid ? `$${event.registrationFee}` : 'Free'}
+                {formatFee(event.isPaid, event.registrationFee)}
               </span>
             </div>
           </div>
