@@ -28,6 +28,7 @@ import AuditTimeline from './AuditTimeline';
 import { useAuth } from '../../context/AuthContext';
 import apiClient, { cancelRegistration } from '../../api/apiClient';
 import { downloadEventIcs } from '../../utils/calendarExport';
+import { calculateFillPercentage } from '../../utils/formatters';
 
 const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
   const navigate = useNavigate();
@@ -97,7 +98,7 @@ const EventDetailModal = ({ isOpen, onClose, event, onEventUpdated }) => {
 
   const isTeamEvent = event.eventType === 'Team';
   const seatsRemaining = Math.max(0, maxCapacity - liveRegistrations);
-  const percentFilled = Math.min(100, Math.round((liveRegistrations / (maxCapacity || 1)) * 100));
+  const percentFilled = calculateFillPercentage(liveRegistrations, maxCapacity);
   const isWaitlistFull =
     !waitlistEnabled ||
     (waitlistCapacity !== null && waitlistCapacity !== undefined && waitlistCount >= waitlistCapacity);
