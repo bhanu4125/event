@@ -73,4 +73,6 @@ export const deleteNotification = (id) => apiClient.delete(`/notifications/${id}
 
 export const changePassword = (payload) => apiClient.patch('/auth/password', payload);
 
+export const getAdminAnalytics = () => apiClient.get('/events/admin/analytics');
+
 export default apiClient;
