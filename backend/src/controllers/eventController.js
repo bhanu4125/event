@@ -9,6 +9,8 @@ import { escapeRegex } from '../utils/regex.js';
 import { generateEventIcs } from '../utils/icsGenerator.js';
 import { verifyAuthToken } from '../utils/jwt.js';
 import { rankRecommendedEvents } from '../services/recommendationService.js';
+import { recordEventAudit, getEventAuditTimeline } from '../services/auditService.js';
+import { sendNotification, notifyAdmins as notifyAdminsService } from '../services/notificationService.js';
 
 const extractOptionalUserId = (req) => {
   const authHeader = req.headers.authorization;
@@ -21,58 +23,11 @@ const extractOptionalUserId = (req) => {
     return null;
   }
 };
-import jwt from 'jsonwebtoken';
+const recordAudit = (params) => recordEventAudit(params);
 
-// Helper: create audit log
-const recordAudit = async ({ eventId, action, previousStatus, newStatus, userId, comments = '' }) => {
-  try {
-    await EventAuditLog.create({
-      event: eventId,
-      action,
-      previousStatus: previousStatus || '',
-      newStatus,
-      performedBy: userId,
-      comments,
-    });
-  } catch (err) {
-    console.error('Audit log error:', err.message);
-  }
-};
+const notify = (params) => sendNotification(params);
 
-// Helper: send notification
-const notify = async ({ recipientId, senderId, title, message, type, eventId }) => {
-  try {
-    await Notification.create({
-      recipient: recipientId,
-      sender: senderId,
-      title,
-      message,
-      type,
-      event: eventId,
-    });
-  } catch (err) {
-    console.error('Notification creation error:', err.message);
-  }
-};
-
-// Helper: notify all admins
-const notifyAdmins = async ({ senderId, title, message, type, eventId }) => {
-  try {
-    const admins = await User.find({ role: 'admin' });
-    for (const admin of admins) {
-      await Notification.create({
-        recipient: admin._id,
-        sender: senderId,
-        title,
-        message,
-        type,
-        event: eventId,
-      });
-    }
-  } catch (err) {
-    console.error('Notify admins error:', err.message);
-  }
-};
+const notifyAdmins = (params) => notifyAdminsService(params);
 
 // 1. Create an Event (as Draft or directly Pending Approval)
 export const createEvent = async (req, res) => {
@@ -1095,9 +1050,7 @@ export const getEventById = async (req, res) => {
 // 13. Get Audit History for an Event
 export const getEventAuditLogs = async (req, res) => {
   try {
-    const logs = await EventAuditLog.find({ event: req.params.id })
-      .populate('performedBy', 'name email role')
-      .sort({ createdAt: -1 });
+    const logs = await getEventAuditTimeline(req.params.id);
 
     res.json({
       success: true,
