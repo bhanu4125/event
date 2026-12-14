@@ -2,14 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Ticket, Calendar, MapPin, RefreshCw, Compass } from 'lucide-react';
 import { getMyRegistrations, cancelRegistration } from '../api/apiClient';
+import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/common/StatusBadge';
 import EmptyState from '../components/common/EmptyState';
 import Toast from '../components/common/Toast';
+import EventPassModal from '../components/common/EventPassModal';
 import { formatEventDate } from '../utils/dateUtils';
 
 const MyRegistrationsPage = () => {
+  const { user } = useAuth();
   const [registrations, setRegistrations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedPass, setSelectedPass] = useState(null);
   const [toast, setToast] = useState({ message: '', type: 'info' });
 
   const fetchRegistrations = async () => {
@@ -132,18 +136,36 @@ const MyRegistrationsPage = () => {
               </div>
 
               {['confirmed', 'waitlisted'].includes(reg.status) && reg.event?._id && (
-                <button
-                  type="button"
-                  onClick={() => handleCancel(reg.event._id, reg.status)}
-                  className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition shrink-0"
-                >
-                  {reg.status === 'waitlisted' ? 'Leave Waitlist' : 'Cancel Registration'}
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {reg.status === 'confirmed' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPass(reg)}
+                      className="px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition"
+                    >
+                      View Pass
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleCancel(reg.event._id, reg.status)}
+                    className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition"
+                  >
+                    {reg.status === 'waitlisted' ? 'Leave Waitlist' : 'Cancel Registration'}
+                  </button>
+                </div>
               )}
             </div>
           ))
         )}
       </main>
+
+      <EventPassModal
+        isOpen={!!selectedPass}
+        onClose={() => setSelectedPass(null)}
+        registration={selectedPass}
+        user={user}
+      />
     </div>
   );
 };
