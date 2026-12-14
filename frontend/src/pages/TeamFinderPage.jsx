@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
+import useDebounce from '../hooks/useDebounce';
 import {
   Users,
   Search,
@@ -31,6 +32,8 @@ const TeamFinderPage = () => {
   const [search, setSearch] = useState('');
   const [selectedEventId, setSelectedEventId] = useState('');
   const [skillFilter, setSkillFilter] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
+  const debouncedSkill = useDebounce(skillFilter, 250);
 
   // Request modal
   const [joinModalTeam, setJoinModalTeam] = useState(null);
@@ -44,8 +47,8 @@ const TeamFinderPage = () => {
       setLoading(true);
       const queryParams = new URLSearchParams();
       if (selectedEventId) queryParams.append('eventId', selectedEventId);
-      if (skillFilter.trim()) queryParams.append('skill', skillFilter.trim());
-      if (search.trim()) queryParams.append('search', search.trim());
+      if (debouncedSkill.trim()) queryParams.append('skill', debouncedSkill.trim());
+      if (debouncedSearch.trim()) queryParams.append('search', debouncedSearch.trim());
 
       const res = await apiClient.get(`/teams?${queryParams.toString()}`);
       setTeams(res.data.data || []);
@@ -68,11 +71,8 @@ const TeamFinderPage = () => {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchTeams();
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [search, selectedEventId, skillFilter]);
+    fetchTeams();
+  }, [debouncedSearch, selectedEventId, debouncedSkill]);
 
   const handleSendJoinRequest = async () => {
     if (!joinModalTeam) return;
