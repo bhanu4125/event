@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
@@ -17,8 +18,11 @@ export const createApp = () => {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  // Security headers
+  // Security & correlation headers
   app.use((req, res, next) => {
+    const requestId = req.headers['x-request-id'] || crypto.randomUUID();
+    req.requestId = requestId;
+    res.setHeader('X-Request-Id', requestId);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');

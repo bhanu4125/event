@@ -23,8 +23,18 @@ test('GET /api/health returns 200 and security headers', async () => {
     const body = await res.json();
     assert.equal(res.status, 200);
     assert.equal(body.app, 'EVENTRA API');
+    assert.ok(res.headers.get('x-request-id'));
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  });
+});
+
+test('GET /api/events/not-an-object-id returns 400 validation error', async () => {
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/events/not-an-object-id`);
+    const body = await res.json();
+    assert.equal(res.status, 400);
+    assert.equal(body.success, false);
   });
 });
 
