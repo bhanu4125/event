@@ -249,3 +249,5 @@ The database seeder (`npm run seed`) automatically prepares accounts for each po
 
 ## 📄 License
 This project is developed for academic and campus management purposes. Open-source under the [ISC License](LICENSE).
+
+For deeper technical details, see [ARCHITECTURE.md](docs/ARCHITECTURE.md) and [SECURITY.md](SECURITY.md).
