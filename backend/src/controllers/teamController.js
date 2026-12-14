@@ -6,22 +6,10 @@ import TeamInvitation from '../models/TeamInvitation.js';
 import JoinRequest from '../models/JoinRequest.js';
 import Registration from '../models/Registration.js';
 import Notification from '../models/Notification.js';
+import { sendNotification } from '../services/notificationService.js';
 
 // Helper: send in-app notification
-const notify = async ({ recipientId, senderId, title, message, type, eventId }) => {
-  try {
-    await Notification.create({
-      recipient: recipientId,
-      sender: senderId,
-      title,
-      message,
-      type,
-      event: eventId,
-    });
-  } catch (err) {
-    console.error('Notification error in teamController:', err.message);
-  }
-};
+const notify = (params) => sendNotification(params);
 
 // 1. Create a Team
 export const createTeam = async (req, res) => {
