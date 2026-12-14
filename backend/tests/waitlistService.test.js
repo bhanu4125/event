@@ -62,3 +62,35 @@ test('notifyWaitlistPromotion creates notification for participant', async () =>
     Notification.create = originalCreate;
   }
 });
+
+test('promoteNextInLine adjusts extra seats when promoted registration is a team', async () => {
+  const origEventFind = Event.findOneAndUpdate;
+  const origEventUpdate = Event.findByIdAndUpdate;
+  const origRegFind = Registration.findOneAndUpdate;
+  const origNotifCreate = Notification.create;
+
+  let extraInc = 0;
+  Event.findOneAndUpdate = async () => ({ _id: 'evt-t', title: 'Hackathon', organizer: 'org-1' });
+  Registration.findOneAndUpdate = async () => ({
+    _id: 'reg-t',
+    registrationType: 'team',
+    teamMembers: [{ user: 'u1' }, { user: 'u2' }, { user: 'u3' }],
+    status: 'confirmed',
+  });
+  Event.findByIdAndUpdate = async (_id, update) => {
+    extraInc = update?.$inc?.confirmedCount || 0;
+    return { _id: 'evt-t', title: 'Hackathon', organizer: 'org-1', confirmedCount: 1 + extraInc };
+  };
+  Notification.create = async () => ({});
+
+  try {
+    const res = await promoteNextInLine('evt-t');
+    assert.equal(extraInc, 2);
+    assert.equal(res.event.confirmedCount, 3);
+  } finally {
+    Event.findOneAndUpdate = origEventFind;
+    Event.findByIdAndUpdate = origEventUpdate;
+    Registration.findOneAndUpdate = origRegFind;
+    Notification.create = origNotifCreate;
+  }
+});
