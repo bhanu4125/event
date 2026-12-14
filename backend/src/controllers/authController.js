@@ -1,12 +1,9 @@
-import jwt from 'jsonwebtoken';
+import crypto from 'node:crypto';
 import User from '../models/User.js';
 import { escapeRegex } from '../utils/regex.js';
+import { signAuthToken } from '../utils/jwt.js';
 
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'eventra_super_secret_jwt_key_2026_xyz', {
-    expiresIn: '30d',
-  });
-};
+const generateToken = (id) => signAuthToken(id);
 
 export const register = async (req, res) => {
   try {
@@ -143,16 +140,23 @@ export const getMe = async (req, res) => {
 
 export const demoLogin = async (req, res) => {
   try {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(403).json({
+        success: false,
+        message: 'Demo login is disabled in production',
+      });
+    }
+
     const { role } = req.body;
     const targetRole = ['admin', 'organizer', 'student'].includes(role) ? role : 'organizer';
     
     let user = await User.findOne({ role: targetRole });
     if (!user) {
-      // Create fallback demo user
+      const demoPassword = process.env.DEMO_USER_PASSWORD || crypto.randomBytes(12).toString('hex');
       const demoData = {
-        admin: { name: 'Campus Admin', email: 'admin@eventra.edu', password: 'password123', role: 'admin', department: 'Administration' },
-        organizer: { name: 'Alex Rivera (ACM Lead)', email: 'organizer@eventra.edu', password: 'password123', role: 'organizer', department: 'Computer Science' },
-        student: { name: 'Sam Taylor', email: 'student@eventra.edu', password: 'password123', role: 'student', department: 'Information Technology' },
+        admin: { name: 'Campus Admin', email: 'admin@eventra.edu', password: demoPassword, role: 'admin', department: 'Administration' },
+        organizer: { name: 'Alex Rivera (ACM Lead)', email: 'organizer@eventra.edu', password: demoPassword, role: 'organizer', department: 'Computer Science' },
+        student: { name: 'Sam Taylor', email: 'student@eventra.edu', password: demoPassword, role: 'student', department: 'Information Technology' },
       };
       user = await User.create(demoData[targetRole]);
     }
@@ -197,9 +201,17 @@ export const updateMyInterests = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Interests must be an array of strings' });
     }
 
+    const sanitizedInterests = [
+      ...new Set(
+        interests
+          .map((item) => String(item || '').trim())
+          .filter(Boolean)
+      ),
+    ].slice(0, 20);
+
     const user = await User.findByIdAndUpdate(
       req.user._id,
-      { interests },
+      { interests: sanitizedInterests },
       { new: true, runValidators: true }
     ).select('interests');
 
