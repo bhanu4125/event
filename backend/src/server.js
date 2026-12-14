@@ -1,8 +1,16 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import { createApp } from './app.js';
+import { validateEnv } from './utils/env.js';
 
 dotenv.config();
+
+const envCheck = validateEnv();
+envCheck.warnings.forEach((w) => console.warn(`⚠️ ${w}`));
+if (!envCheck.valid) {
+  console.error('❌ Environment configuration errors:', envCheck.errors.join('; '));
+  process.exit(1);
+}
 
 const app = createApp();
 const PORT = process.env.PORT || 5000;
