@@ -11,6 +11,7 @@ import StatusBadge from '../components/common/StatusBadge';
 import ConfirmationModal from '../components/common/ConfirmationModal';
 import EventDetailModal from '../components/common/EventDetailModal';
 import AdminNavTabs from '../components/common/AdminNavTabs';
+import Toast from '../components/common/Toast';
 import {
   Plus,
   Calendar,
@@ -250,13 +251,11 @@ const OrganizerDashboard = () => {
 
   return (
     <div className="min-h-screen pb-20 bg-[#F8FAFC]">
-      {/* Toast Alert */}
-      {notificationMsg && (
-        <div className="fixed bottom-6 right-6 z-50 p-4 rounded-xl bg-indigo-600 text-white shadow-xl flex items-center gap-2.5 text-xs font-semibold animate-in slide-in-from-bottom duration-200">
-          <CheckCircle className="w-4 h-4 shrink-0" />
-          <span>{notificationMsg}</span>
-        </div>
-      )}
+      <Toast
+        message={notificationMsg}
+        type="info"
+        onClose={() => setNotificationMsg('')}
+      />
 
       {/* Header */}
       <section className="bg-white border-b border-slate-200 py-8 px-4 sm:px-6 lg:px-8">
